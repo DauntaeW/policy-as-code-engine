@@ -112,6 +112,65 @@ jobs:
                   }
                 )
             '
+      
+      
+      - name: Inspect EBS encryption schema
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          terraform providers schema -json |
+            jq '
+              def relevant_block:
+                {
+                  attributes: (
+                    (.attributes // {})
+                    | with_entries(
+                        select(
+                          .key
+                          | test("^(encrypted|kms_key_id|device_name|volume_size|volume_type|delete_on_termination)$")
+                        )
+                        | .value |= {
+                            type,
+                            required,
+                            optional,
+                            computed,
+                            sensitive
+                          }
+                      )
+                  ),
+                  block_types: (
+                    (.block_types // {})
+                    | with_entries(
+                        .value |= {
+                          nesting_mode,
+                          min_items,
+                          max_items,
+                          block: (.block | relevant_block)
+                        }
+                      )
+                  )
+                };
+
+              .provider_schemas["registry.terraform.io/hashicorp/aws"].resource_schemas
+              | with_entries(
+                  select(
+                    .key as $resource
+                    | [
+                        "aws_ebs_volume",
+                        "aws_instance",
+                        "aws_launch_template",
+                        "aws_launch_configuration"
+                      ]
+                    | index($resource)
+                  )
+                )
+              | with_entries(
+                  .value = (.value.block | relevant_block)
+                )
+            '
+
 
       - name: Validate Terraform configuration
         working-directory: examples/phase-2-schema-lab
