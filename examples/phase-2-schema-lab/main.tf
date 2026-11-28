@@ -336,3 +336,99 @@ resource "aws_launch_template" "enc001_template" {
     }
   }
 }
+
+
+# AWS-ENC-001: Explicit false probes
+
+resource "aws_ebs_volume" "enc001_standalone_false" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = false
+}
+
+resource "aws_instance" "enc001_instance_false" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = false
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = false
+  }
+}
+
+resource "aws_launch_configuration" "enc001_legacy_false" {
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = false
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = false
+  }
+}
+
+resource "aws_launch_template" "enc001_template_false" {
+  name_prefix   = "enc001-false-probe-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted = "false"
+    }
+  }
+}
+
+# AWS-ENC-001: Omitted encryption attribute probes
+
+resource "aws_ebs_volume" "enc001_standalone_omitted" {
+  availability_zone = "us-east-1a"
+  size              = 8
+}
+
+resource "aws_instance" "enc001_instance_omitted" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {}
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+  }
+}
+
+resource "aws_launch_configuration" "enc001_legacy_omitted" {
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {}
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+  }
+}
+
+resource "aws_launch_template" "enc001_template_omitted" {
+  name_prefix   = "enc001-omitted-probe-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {}
+  }
+}
