@@ -284,3 +284,55 @@ resource "aws_security_group_rule" "legacy_sqlserver_ipv6" {
   to_port           = 1433
   ipv6_cidr_blocks  = ["2001:db8::10/128"]
 }
+
+# AWS-ENC-001: EBS plan representation probes
+
+resource "aws_ebs_volume" "enc001_standalone" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+}
+
+resource "aws_instance" "enc001_instance" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = true
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+  }
+}
+
+resource "aws_launch_configuration" "enc001_legacy" {
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = true
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+  }
+}
+
+resource "aws_launch_template" "enc001_template" {
+  name_prefix   = "enc001-schema-probe-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted = true
+    }
+  }
+}
