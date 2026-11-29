@@ -433,7 +433,6 @@ resource "aws_launch_template" "enc001_template_omitted" {
   }
 }
 
-
 # AWS-ENC-002: S3 server-side encryption plan representation probes
 
 resource "aws_s3_bucket" "enc002_aes256" {
@@ -441,7 +440,7 @@ resource "aws_s3_bucket" "enc002_aes256" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_aes256" {
-  bucket = aws_s3_bucket.enc002_aes256.id
+  bucket = aws_s3_bucket.enc002_aes256.bucket
 
   rule {
     apply_server_side_encryption_by_default {
@@ -455,7 +454,7 @@ resource "aws_s3_bucket" "enc002_kms" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_kms" {
-  bucket = aws_s3_bucket.enc002_kms.id
+  bucket = aws_s3_bucket.enc002_kms.bucket
 
   rule {
     apply_server_side_encryption_by_default {
@@ -469,7 +468,7 @@ resource "aws_s3_bucket" "enc002_dsse" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_dsse" {
-  bucket = aws_s3_bucket.enc002_dsse.id
+  bucket = aws_s3_bucket.enc002_dsse.bucket
 
   rule {
     apply_server_side_encryption_by_default {
