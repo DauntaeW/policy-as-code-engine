@@ -660,9 +660,17 @@ jobs:
             exit 1
           fi
 
+          set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
             --output json > enc001-negative-results.json
+          set -e
+
+          if [ "${CONFTEST_EXIT_CODE}" -ne 0 ]; then
+            echo "::error::Expected zero encryption denials, received exit code ${CONFTEST_EXIT_CODE}."
+            cat enc-negative-results.json
+            exit 1
+          fi
 
           # Confirm valid Conftest JSON.
           if ! jq -e 'type == "array"' \

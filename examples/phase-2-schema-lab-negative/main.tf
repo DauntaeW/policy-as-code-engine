@@ -68,3 +68,47 @@ resource "aws_launch_template" "enc001_template_compliant" {
     }
   }
 }
+
+# AWS-ENC-002: Compliant S3 server-side encryption configurations
+
+resource "aws_s3_bucket" "enc002_aes256_compliant" {
+  bucket = "policy-engine-enc002-aes256-compliant"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_aes256_compliant" {
+  bucket = aws_s3_bucket.enc002_aes256_compliant.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket" "enc002_kms_compliant" {
+  bucket = "policy-engine-enc002-kms-compliant"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_kms_compliant" {
+  bucket = aws_s3_bucket.enc002_kms_compliant.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "aws:kms"
+    }
+  }
+}
+
+resource "aws_s3_bucket" "enc002_dsse_compliant" {
+  bucket = "policy-engine-enc002-dsse-compliant"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_dsse_compliant" {
+  bucket = aws_s3_bucket.enc002_dsse_compliant.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "aws:kms:dsse"
+    }
+  }
+}

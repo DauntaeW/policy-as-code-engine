@@ -62,3 +62,26 @@ resource "aws_s3_account_public_access_block" "net004" {
   block_public_policy     = true
   restrict_public_buckets = true
 }
+
+# Provide compliant encryption for existing NET-004 negative S3 fixtures
+# so they do not generate unrelated AWS-ENC-002 findings.
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "net004_acl" {
+  bucket = aws_s3_bucket.net004_acl.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "net004_policy" {
+  bucket = aws_s3_bucket.net004_policy.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
