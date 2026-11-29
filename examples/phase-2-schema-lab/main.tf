@@ -432,3 +432,53 @@ resource "aws_launch_template" "enc001_template_omitted" {
     ebs {}
   }
 }
+
+
+# AWS-ENC-002: S3 server-side encryption plan representation probes
+
+resource "aws_s3_bucket" "enc002_aes256" {
+  bucket = "policy-engine-enc002-aes256-probe"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_aes256" {
+  bucket = aws_s3_bucket.enc002_aes256.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket" "enc002_kms" {
+  bucket = "policy-engine-enc002-kms-probe"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_kms" {
+  bucket = aws_s3_bucket.enc002_kms.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "aws:kms"
+    }
+  }
+}
+
+resource "aws_s3_bucket" "enc002_dsse" {
+  bucket = "policy-engine-enc002-dsse-probe"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_dsse" {
+  bucket = aws_s3_bucket.enc002_dsse.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "aws:kms:dsse"
+    }
+  }
+}
+
+# Bucket without an encryption configuration
+resource "aws_s3_bucket" "enc002_missing_encryption" {
+  bucket = "policy-engine-enc002-missing-probe"
+}
