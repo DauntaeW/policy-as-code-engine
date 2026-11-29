@@ -325,6 +325,113 @@ jobs:
 
           rm -f tfplan
 
+      
+      - name: Run positive ENC-001 integration test
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running ENC-001 positive integration test..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Capture expected policy denials without stopping the step.
+          set +e
+          conftest test tfplan.json \
+            --policy ../../policies/encryption \
+            --output json > enc001-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          echo "Conftest exit code: ${CONFTEST_EXIT_CODE}"
+
+          # Exit code 1 is expected when policy violations are detected.
+          if [ "${CONFTEST_EXIT_CODE}" -ne 1 ]; then
+            echo "::error::Expected Conftest exit code 1, received ${CONFTEST_EXIT_CODE}."
+            cat enc001-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array" and length > 0' \
+            enc001-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid or empty JSON."
+            cat enc001-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' enc001-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . enc001-results.json
+            exit 1
+          fi
+
+          # Extract canonical AWS-ENC-001 violations.
+          ENC001_RESULTS=$(jq '
+            [
+              .[]
+              | (.failures // [])[]
+              | select(.metadata.policy_id? == "AWS-ENC-001")
+              | .metadata
+            ]
+          ' enc001-results.json)
+
+          echo "AWS-ENC-001 findings:"
+          echo "${ENC001_RESULTS}" | jq .
+
+          EXPECTED_COUNT=12
+
+          ACTUAL_COUNT=$(echo "${ENC001_RESULTS}" | jq 'length')
+
+          TOTAL_FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' enc001-results.json)
+
+          if [ "${ACTUAL_COUNT}" -ne "${EXPECTED_COUNT}" ]; then
+            echo "::error::Expected ${EXPECTED_COUNT} AWS-ENC-001 violations, found ${ACTUAL_COUNT}."
+            exit 1
+          fi
+
+          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_COUNT}" ]; then
+            echo "::error::Unexpected additional or non-ENC-001 policy findings."
+            exit 1
+          fi
+
+          # Verify the expected finding count for each Terraform resource.
+          while IFS=: read -r RESOURCE EXPECTED_RESOURCE_COUNT; do
+
+            ACTUAL_RESOURCE_COUNT=$(echo "${ENC001_RESULTS}" | jq \
+              --arg resource "${RESOURCE}" \
+              '[.[] | select(.resource == $resource)] | length')
+
+            if [ "${ACTUAL_RESOURCE_COUNT}" -ne "${EXPECTED_RESOURCE_COUNT}" ]; then
+              echo "::error::${RESOURCE}: expected ${EXPECTED_RESOURCE_COUNT} findings, found ${ACTUAL_RESOURCE_COUNT}."
+              exit 1
+            fi
+
+          done <<'EOF'
+          aws_ebs_volume.enc001_standalone_false:1
+          aws_instance.enc001_instance_false:2
+          aws_launch_configuration.enc001_legacy_false:2
+          aws_launch_template.enc001_template_false:1
+          aws_ebs_volume.enc001_standalone_omitted:1
+          aws_instance.enc001_instance_omitted:2
+          aws_launch_configuration.enc001_legacy_omitted:2
+          aws_launch_template.enc001_template_omitted:1
+          EOF
+
+          echo "Positive ENC-001 integration test passed."
+
+
       - name: Run negative NET-004 integration test
         working-directory: examples/phase-2-schema-lab-negative
         shell: bash
