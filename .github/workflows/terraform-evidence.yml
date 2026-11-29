@@ -88,6 +88,7 @@ jobs:
                         "aws_s3_bucket_public_access_block",
                         "aws_s3_account_public_access_block",
                         "aws_s3_access_point"
+                        "aws_s3_bucket_server_side_encryption_configuration"
                       ]
                     | index($key)
                   )
@@ -107,6 +108,9 @@ jobs:
                                 "ignore_public_acls",
                                 "block_public_policy",
                                 "restrict_public_buckets"
+                                "sse_algorithm",
+                                "kms_master_key_id",
+                                "bucket_key_enabled"
                               ]
                             | index($key)
                           )
@@ -116,8 +120,8 @@ jobs:
                   }
                 )
             '
-      
-      
+
+
       - name: Inspect EBS encryption schema
         working-directory: examples/phase-2-schema-lab
         shell: bash
