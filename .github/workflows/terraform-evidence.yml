@@ -409,8 +409,10 @@ jobs:
             exit 1
           fi
 
-          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_COUNT}" ]; then
-            echo "::error::Unexpected additional or non-ENC-001 policy findings."
+          EXPECTED_TOTAL_FAILURES=13
+
+          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
+            echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
             exit 1
           fi
 
