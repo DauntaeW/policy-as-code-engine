@@ -664,6 +664,7 @@ jobs:
           conftest test tfplan.json \
             --policy ../../policies/encryption \
             --output json > enc001-negative-results.json
+          CONFTEST_EXIT_CODE=$?
           set -e
 
           if [ "${CONFTEST_EXIT_CODE}" -ne 0 ]; then
