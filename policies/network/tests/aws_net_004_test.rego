@@ -503,15 +503,15 @@ test_net004_terraform_plan_resource_changes_triggers_deny if {
 }
 
 test_net004_private_acl_with_unknown_computed_access_policy_passes if {
-    count(net004_test_evaluate({
-        "address": "aws_s3_bucket_acl.example",
-        "type": "aws_s3_bucket_acl",
-        "actions": ["create"],
-        "after": {
-            "acl": "private",
-        },
-        "after_unknown": {
-            "access_control_policy": true,
-        },
-    })) == 0
+	count(net004_test_evaluate({
+		"address": "aws_s3_bucket_acl.example",
+		"type": "aws_s3_bucket_acl",
+		"actions": ["create"],
+		"after": {
+			"acl": "private",
+		},
+		"after_unknown": {
+			"access_control_policy": true,
+		},
+	})) == 0
 }
