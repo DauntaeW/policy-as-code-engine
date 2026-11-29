@@ -481,3 +481,28 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_dsse" {
 resource "aws_s3_bucket" "enc002_missing_encryption" {
   bucket = "policy-engine-enc002-missing-probe"
 }
+
+
+# Provide compliant encryption for existing NET-004 S3 fixtures.
+# These buckets are used for network-policy testing and should
+# not generate unrelated ENC-002 findings.
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "net004_acl" {
+  bucket = aws_s3_bucket.net004_acl.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "net004_policy" {
+  bucket = aws_s3_bucket.net004_policy.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
