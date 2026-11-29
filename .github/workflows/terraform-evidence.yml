@@ -59,6 +59,10 @@ jobs:
         run: |
           conftest verify --policy policies/network
 
+      - name: Run encryption policy unit tests
+        run: |
+          conftest verify --policy policies/encryption
+
       - name: Initialize Terraform
         working-directory: examples/phase-2-schema-lab
         run: |
