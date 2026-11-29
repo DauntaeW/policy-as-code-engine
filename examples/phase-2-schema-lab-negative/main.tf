@@ -16,3 +16,55 @@ provider "aws" {
   skip_requesting_account_id  = true
   skip_metadata_api_check     = true
 }
+
+# AWS-ENC-001: Compliant EBS encryption configurations
+
+resource "aws_ebs_volume" "enc001_standalone_compliant" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+}
+
+resource "aws_instance" "enc001_instance_compliant" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = true
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+  }
+}
+
+resource "aws_launch_configuration" "enc001_legacy_compliant" {
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = true
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+  }
+}
+
+resource "aws_launch_template" "enc001_template_compliant" {
+  name_prefix   = "enc001-compliant-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted = "true"
+    }
+  }
+}
