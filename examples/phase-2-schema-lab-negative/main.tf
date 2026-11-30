@@ -112,3 +112,18 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "enc002_dsse_compl
     }
   }
 }
+
+# AWS-ENC-003: Compliant RDS storage encryption
+
+resource "aws_db_instance" "enc003_instance_compliant" {
+  identifier        = "enc003-instance-compliant"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+}
+
+resource "aws_rds_cluster" "enc003_cluster_compliant" {
+  cluster_identifier = "enc003-cluster-compliant"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+}

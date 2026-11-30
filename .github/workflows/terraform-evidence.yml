@@ -981,6 +981,82 @@ jobs:
 
           echo "Negative ENC-002 integration test passed."
 
+            - name: Run negative ENC-003 integration test
+        working-directory: examples/phase-2-schema-lab-negative
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running ENC-003 negative integration test..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Confirm both compliant RDS resources are encrypted.
+          for RESOURCE in \
+            "aws_db_instance.enc003_instance_compliant" \
+            "aws_rds_cluster.enc003_cluster_compliant"
+          do
+            if ! jq -e \
+              --arg resource "${RESOURCE}" \
+              'any(
+                .resource_changes[];
+                .address == $resource
+                and .change.after.storage_encrypted == true
+              )' tfplan.json > /dev/null; then
+              echo "::error::Expected storage_encrypted=true for ${RESOURCE}."
+              exit 1
+            fi
+          done
+
+          # Run normal enforcement across all encryption policies.
+          set +e
+          conftest test tfplan.json \
+            --policy ../../policies/encryption \
+            --output json > enc003-negative-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          if [ "${CONFTEST_EXIT_CODE}" -ne 0 ]; then
+            echo "::error::Expected zero encryption denials, received ${CONFTEST_EXIT_CODE}."
+            jq . enc003-negative-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array"' \
+            enc003-negative-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid JSON."
+            cat enc003-negative-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' enc003-negative-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . enc003-negative-results.json
+            exit 1
+          fi
+
+          # All encryption policies must produce zero findings.
+          FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' enc003-negative-results.json)
+
+          if [ "${FAILURE_COUNT}" -ne 0 ]; then
+            echo "::error::Expected zero encryption findings, found ${FAILURE_COUNT}."
+            jq . enc003-negative-results.json
+            exit 1
+          fi
+
+          echo "Negative ENC-003 integration test passed."
+
       - name: Upload Terraform plan JSON
         if: always()
         uses: actions/upload-artifact@v4
