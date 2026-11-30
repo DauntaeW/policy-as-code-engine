@@ -981,7 +981,7 @@ jobs:
 
           echo "Negative ENC-002 integration test passed."
 
-            - name: Run negative ENC-003 integration test
+      - name: Run negative ENC-003 integration test
         working-directory: examples/phase-2-schema-lab-negative
         shell: bash
         run: |
