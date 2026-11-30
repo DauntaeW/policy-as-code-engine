@@ -247,20 +247,14 @@ jobs:
                           | [
                               "tags",
                               "tags_all",
-                              "encrypted",
                               "volume_tags",
+                              "encrypted",
                               "kms_key_id",
-                              "kms_master_key_id"
+                              "kms_master_key_id",
+                              "tag_specifications"
                             ]
                           | index($key)
                         )
-                        | .value |= {
-                            type,
-                            required,
-                            optional,
-                            computed,
-                            sensitive
-                          }
                       )
                   ),
                   block_types: (
@@ -285,11 +279,9 @@ jobs:
                         "aws_s3_bucket_server_side_encryption_configuration",
                         "aws_ebs_volume",
                         "aws_instance",
-                        "aws_launch_configuration",
                         "aws_launch_template",
                         "aws_db_instance",
-                        "aws_rds_cluster",
-                        "aws_rds_cluster_instance"
+                        "aws_rds_cluster"
                       ]
                     | index($resource)
                   )
