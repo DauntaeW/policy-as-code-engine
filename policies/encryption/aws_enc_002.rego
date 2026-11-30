@@ -62,7 +62,11 @@ enc002_bucket_association_unknown(rc) if {
 	object.get(unknown, "bucket", false) == true
 }
 
-enc002_has_unknown_config_association if {
+# An unresolved SSE association could belong to any active
+# bucket in the plan. Without a known bucket association,
+# the policy cannot conclusively report missing encryption
+# configuration for another bucket.
+enc002_has_unresolved_sse_association if {
 	some config in input.resource_changes
 	config.type == "aws_s3_bucket_server_side_encryption_configuration"
 	not enc002_is_delete_only(config)
@@ -282,7 +286,7 @@ violations contains violation if {
 
 	# An unknown SSE association prevents us from
 	# conclusively declaring that this bucket has no config.
-	not enc002_has_unknown_config_association
+	not enc002_has_unresolved_sse_association
 
 	violation := enc002_confirmed_violation(
 		bucket.address,

@@ -464,3 +464,51 @@ test_enc002_deny_adapter_exposes_msg if {
 	count(results) == 1
 	results[0].msg == results[0].message
 }
+
+test_enc002_unknown_association_is_conservative_across_multiple_buckets if {
+	plan := {
+		"resource_changes": [
+			enc002_test_bucket(["create"], "bucket-a"),
+			{
+				"address": "aws_s3_bucket.bucket_b",
+				"mode": "managed",
+				"type": "aws_s3_bucket",
+				"name": "bucket_b",
+				"change": {
+					"actions": ["create"],
+					"before": null,
+					"after": {"bucket": "bucket-b"},
+					"after_unknown": {},
+				},
+			},
+			enc002_test_config(["create"], "bucket-a", "AES256"),
+			{
+				"address": "aws_s3_bucket_server_side_encryption_configuration.unknown",
+				"mode": "managed",
+				"type": "aws_s3_bucket_server_side_encryption_configuration",
+				"name": "unknown",
+				"change": {
+					"actions": ["create"],
+					"before": null,
+					"after": {
+						"bucket": null,
+						"rule": [{
+							"apply_server_side_encryption_by_default": [{
+								"sse_algorithm": "AES256",
+							}],
+						}],
+					},
+					"after_unknown": {"bucket": true},
+				},
+			},
+		],
+	}
+
+	findings := enc002_test_findings with input as plan
+
+	count(findings) == 1
+
+	finding := findings[0]
+	finding.resource == "aws_s3_bucket_server_side_encryption_configuration.unknown"
+	finding.message == "S3 encryption compliance cannot be determined because the planned bucket association is unknown."
+}
