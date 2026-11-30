@@ -506,3 +506,44 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "net004_policy" {
     }
   }
 }
+
+# RDS DB instances
+
+resource "aws_db_instance" "enc003_instance_enabled" {
+  identifier        = "enc003-instance-enabled"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+}
+
+resource "aws_db_instance" "enc003_instance_disabled" {
+  identifier        = "enc003-instance-disabled"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = false
+}
+
+resource "aws_db_instance" "enc003_instance_omitted" {
+  identifier     = "enc003-instance-omitted"
+  engine         = "postgres"
+  instance_class = "db.t3.micro"
+}
+
+# RDS clusters
+
+resource "aws_rds_cluster" "enc003_cluster_enabled" {
+  cluster_identifier = "enc003-cluster-enabled"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+}
+
+resource "aws_rds_cluster" "enc003_cluster_disabled" {
+  cluster_identifier = "enc003-cluster-disabled"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = false
+}
+
+resource "aws_rds_cluster" "enc003_cluster_omitted" {
+  cluster_identifier = "enc003-cluster-omitted"
+  engine             = "aurora-postgresql"
+}
