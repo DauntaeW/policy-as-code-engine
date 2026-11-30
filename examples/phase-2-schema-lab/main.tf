@@ -577,7 +577,7 @@ resource "aws_ebs_volume" "enc004_volume_aws_managed" {
   availability_zone = "us-east-1a"
   size              = 8
   encrypted         = true
-  kms_key_id        = "alias/aws/ebs"
+  kms_key_id        = "arn:aws:kms:us-east-1:111122223333:key/33333333-3333-3333-3333-333333333333"
 
   tags = {
     DataClassification = "Sensitive"
@@ -625,7 +625,7 @@ resource "aws_instance" "enc004_instance_root_tags" {
 
   root_block_device {
     encrypted  = true
-    kms_key_id = "alias/aws/ebs"
+    kms_key_id = "arn:aws:kms:us-east-1:111122223333:key/33333333-3333-3333-3333-333333333333"
 
     tags = {
       DataClassification = "Sensitive"
@@ -693,7 +693,7 @@ resource "aws_launch_template" "enc004_template_aws_managed" {
 
     ebs {
       encrypted  = "true"
-      kms_key_id = "alias/aws/ebs"
+      kms_key_id = "arn:aws:kms:us-east-1:111122223333:key/33333333-3333-3333-3333-333333333333"
     }
   }
 }
@@ -733,7 +733,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_managed
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm     = "aws:kms"
-      kms_master_key_id = "alias/aws/s3"
+      kms_master_key_id = "arn:aws:kms:us-east-1:111122223333:key/33333333-3333-3333-3333-333333333333"
     }
   }
 }
@@ -757,7 +757,7 @@ resource "aws_db_instance" "enc004_rds_instance_managed" {
   engine            = "postgres"
   instance_class    = "db.t3.micro"
   storage_encrypted = true
-  kms_key_id        = "alias/aws/rds"
+  kms_key_id        = "arn:aws:kms:us-east-1:111122223333:key/33333333-3333-3333-3333-333333333333"
 
   tags = {
     DataClassification = "Sensitive"
