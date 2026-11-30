@@ -218,7 +218,12 @@ jobs:
                           )
                         )
                     ),
-                    block_types: (.value.block.block_types // {})
+                    block_types: (.value.block.block_types // {}),
+                    required_attributes: (
+                      (.value.block.attributes // {})
+                      | to_entries
+                      | map(select(.value.required == true) | .key)
+                    )
                   }
                 )
             '
