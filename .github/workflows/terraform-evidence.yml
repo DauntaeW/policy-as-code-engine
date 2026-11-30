@@ -61,7 +61,9 @@ jobs:
 
       - name: Run encryption policy unit tests
         run: |
-          conftest verify --policy policies/encryption
+          conftest verify \
+            --policy policies/encryption \
+            --data policies/encryption/data
 
       - name: Initialize Terraform
         working-directory: examples/phase-2-schema-lab
@@ -464,6 +466,7 @@ jobs:
           set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
             --output json > enc001-results.json
           CONFTEST_EXIT_CODE=$?
           set -e
@@ -603,6 +606,7 @@ jobs:
           set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
             --output json > enc002-results.json
           CONFTEST_EXIT_CODE=$?
           set -e
@@ -745,6 +749,7 @@ jobs:
           set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
             --output json > enc003-results.json
           CONFTEST_EXIT_CODE=$?
           set -e
@@ -923,6 +928,7 @@ jobs:
           set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
             --output json > enc001-negative-results.json
           CONFTEST_EXIT_CODE=$?
           set -e
@@ -1001,6 +1007,7 @@ jobs:
           set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
             --output json > enc002-negative-results.json
           CONFTEST_EXIT_CODE=$?
           set -e
@@ -1079,6 +1086,7 @@ jobs:
           set +e
           conftest test tfplan.json \
             --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
             --output json > enc003-negative-results.json
           CONFTEST_EXIT_CODE=$?
           set -e
