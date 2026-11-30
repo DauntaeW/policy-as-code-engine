@@ -248,6 +248,7 @@ jobs:
                               "tags",
                               "tags_all",
                               "encrypted",
+                              "volume_tags",
                               "kms_key_id",
                               "kms_master_key_id"
                             ]
