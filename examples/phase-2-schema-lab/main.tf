@@ -547,3 +547,243 @@ resource "aws_rds_cluster" "enc003_cluster_omitted" {
   cluster_identifier = "enc003-cluster-omitted"
   engine             = "aurora-postgresql"
 }
+
+
+locals {
+  enc004_approved_cmk_arn = "arn:aws:kms:us-east-1:111122223333:key/11111111-1111-1111-1111-111111111111"
+  enc004_unapproved_cmk_arn = "arn:aws:kms:us-east-1:111122223333:key/22222222-2222-2222-2222-222222222222"
+}
+
+# Produces an unknown KMS key ARN during planning.
+resource "aws_kms_key" "enc004_unknown" {
+  description         = "ENC-004 unknown-value plan probe"
+  enable_key_rotation = true
+}
+
+# EBS: approved customer-managed key
+resource "aws_ebs_volume" "enc004_volume_cmk" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+  kms_key_id        = local.enc004_approved_cmk_arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+# EBS: AWS-managed key
+resource "aws_ebs_volume" "enc004_volume_aws_managed" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+  kms_key_id        = "alias/aws/ebs"
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+# EBS: unknown key
+resource "aws_ebs_volume" "enc004_volume_unknown" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+  kms_key_id        = aws_kms_key.enc004_unknown.arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+# EC2: volume_tags classification with root and attached EBS devices
+resource "aws_instance" "enc004_instance_volume_tags" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  volume_tags = {
+    DataClassification = "Sensitive"
+  }
+
+  root_block_device {
+    encrypted  = true
+    kms_key_id = local.enc004_approved_cmk_arn
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+    kms_key_id  = local.enc004_approved_cmk_arn
+  }
+}
+
+# EC2: root block device's own tags
+resource "aws_instance" "enc004_instance_root_tags" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted  = true
+    kms_key_id = "alias/aws/ebs"
+
+    tags = {
+      DataClassification = "Sensitive"
+    }
+  }
+}
+
+# EC2: attached EBS device's own tags and unknown key
+resource "aws_instance" "enc004_instance_ebs_tags" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+    kms_key_id  = aws_kms_key.enc004_unknown.arn
+
+    tags = {
+      DataClassification = "Sensitive"
+    }
+  }
+}
+
+# Launch Template: volume classification and approved CMK
+resource "aws_launch_template" "enc004_template_cmk" {
+  name_prefix   = "enc004-cmk-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tag_specifications {
+    resource_type = "volume"
+
+    tags = {
+      DataClassification = "Sensitive"
+    }
+  }
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted  = "true"
+      kms_key_id = local.enc004_approved_cmk_arn
+    }
+  }
+}
+
+# Launch Template: AWS-managed key
+resource "aws_launch_template" "enc004_template_aws_managed" {
+  name_prefix   = "enc004-managed-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tag_specifications {
+    resource_type = "volume"
+
+    tags = {
+      DataClassification = "Sensitive"
+    }
+  }
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted  = "true"
+      kms_key_id = "alias/aws/ebs"
+    }
+  }
+}
+
+# S3: approved customer-managed key
+resource "aws_s3_bucket" "enc004_s3_cmk" {
+  bucket = "policy-engine-enc004-s3-cmk"
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_cmk" {
+  bucket = aws_s3_bucket.enc004_s3_cmk.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = local.enc004_approved_cmk_arn
+    }
+  }
+}
+
+# S3: AWS-managed key
+resource "aws_s3_bucket" "enc004_s3_managed" {
+  bucket = "policy-engine-enc004-s3-managed"
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_managed" {
+  bucket = aws_s3_bucket.enc004_s3_managed.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = "alias/aws/s3"
+    }
+  }
+}
+
+# RDS instance: approved CMK
+resource "aws_db_instance" "enc004_rds_instance_cmk" {
+  identifier        = "enc004-rds-instance-cmk"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+  kms_key_id        = local.enc004_approved_cmk_arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+# RDS instance: AWS-managed key
+resource "aws_db_instance" "enc004_rds_instance_managed" {
+  identifier        = "enc004-rds-instance-managed"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+  kms_key_id        = "alias/aws/rds"
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+# RDS cluster: approved CMK
+resource "aws_rds_cluster" "enc004_rds_cluster_cmk" {
+  cluster_identifier = "enc004-rds-cluster-cmk"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+  kms_key_id         = local.enc004_approved_cmk_arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+# RDS cluster: unknown key
+resource "aws_rds_cluster" "enc004_rds_cluster_unknown" {
+  cluster_identifier = "enc004-rds-cluster-unknown"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+  kms_key_id         = aws_kms_key.enc004_unknown.arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}

@@ -127,3 +127,105 @@ resource "aws_rds_cluster" "enc003_cluster_compliant" {
   engine             = "aurora-postgresql"
   storage_encrypted  = true
 }
+
+
+locals {
+  enc004_approved_cmk_arn = "arn:aws:kms:us-east-1:111122223333:key/11111111-1111-1111-1111-111111111111"
+}
+
+resource "aws_ebs_volume" "enc004_volume_compliant" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+  kms_key_id        = local.enc004_approved_cmk_arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+resource "aws_instance" "enc004_instance_compliant" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  volume_tags = {
+    DataClassification = "Sensitive"
+  }
+
+  root_block_device {
+    encrypted  = true
+    kms_key_id = local.enc004_approved_cmk_arn
+  }
+
+  ebs_block_device {
+    device_name = "/dev/sdf"
+    volume_size = 8
+    encrypted   = true
+    kms_key_id  = local.enc004_approved_cmk_arn
+  }
+}
+
+resource "aws_launch_template" "enc004_template_compliant" {
+  name_prefix   = "enc004-compliant-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tag_specifications {
+    resource_type = "volume"
+
+    tags = {
+      DataClassification = "Sensitive"
+    }
+  }
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted  = "true"
+      kms_key_id = local.enc004_approved_cmk_arn
+    }
+  }
+}
+
+resource "aws_s3_bucket" "enc004_s3_compliant" {
+  bucket = "policy-engine-enc004-s3-compliant"
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_compliant" {
+  bucket = aws_s3_bucket.enc004_s3_compliant.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = local.enc004_approved_cmk_arn
+    }
+  }
+}
+
+resource "aws_db_instance" "enc004_rds_instance_compliant" {
+  identifier        = "enc004-rds-instance-compliant"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+  kms_key_id        = local.enc004_approved_cmk_arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}
+
+resource "aws_rds_cluster" "enc004_rds_cluster_compliant" {
+  cluster_identifier = "enc004-rds-cluster-compliant"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+  kms_key_id         = local.enc004_approved_cmk_arn
+
+  tags = {
+    DataClassification = "Sensitive"
+  }
+}

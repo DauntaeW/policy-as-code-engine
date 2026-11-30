@@ -251,7 +251,8 @@ jobs:
                               "encrypted",
                               "kms_key_id",
                               "kms_master_key_id",
-                              "tag_specifications"
+                              "tag_specifications",
+                              "resource_type"
                             ]
                           | index($key)
                         )
