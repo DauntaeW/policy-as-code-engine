@@ -516,19 +516,8 @@ jobs:
 
           ACTUAL_COUNT=$(echo "${ENC001_RESULTS}" | jq 'length')
 
-          TOTAL_FAILURE_COUNT=$(jq '
-            [.[] | (.failures // [])[]] | length
-          ' enc001-results.json)
-
           if [ "${ACTUAL_COUNT}" -ne "${EXPECTED_COUNT}" ]; then
             echo "::error::Expected ${EXPECTED_COUNT} AWS-ENC-001 violations, found ${ACTUAL_COUNT}."
-            exit 1
-          fi
-
-          EXPECTED_TOTAL_FAILURES=24
-
-          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
-            echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
             exit 1
           fi
 
@@ -658,19 +647,6 @@ jobs:
             exit 1
           fi
 
-          # ENC-001 already produces 12 expected findings in this shared plan.
-          # Ensure no unexpected findings from either encryption policy exist.
-          TOTAL_FAILURE_COUNT=$(jq '
-            [.[] | (.failures // [])[]] | length
-          ' enc002-results.json)
-
-          EXPECTED_TOTAL_FAILURES=24
-
-          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
-            echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
-            jq . enc002-results.json
-            exit 1
-          fi
 
           # Verify the exact resource responsible for the finding.
           if ! echo "${ENC002_RESULTS}" | jq -e '
@@ -802,21 +778,6 @@ jobs:
             exit 1
           fi
 
-          # The shared plan should now contain:
-          # ENC-001: 12 findings
-          # ENC-002: 1 finding
-          # ENC-003: 3 findings
-          TOTAL_FAILURE_COUNT=$(jq '
-            [.[] | (.failures // [])[]] | length
-          ' enc003-results.json)
-
-          EXPECTED_TOTAL_FAILURES=24
-
-          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
-            echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
-            jq . enc003-results.json
-            exit 1
-          fi
 
           # Verify each expected ENC-003 resource finding.
           for RESOURCE in \
@@ -833,6 +794,136 @@ jobs:
           done
 
           echo "Positive ENC-003 integration test passed."
+
+      
+      - name: Run positive ENC-004 integration test
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running ENC-004 positive integration test..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Capture expected policy denials without stopping the step.
+          set +e
+          conftest test tfplan.json \
+            --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
+            --output json > enc004-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          echo "Conftest exit code: ${CONFTEST_EXIT_CODE}"
+
+          if [ "${CONFTEST_EXIT_CODE}" -ne 1 ]; then
+            echo "::error::Expected Conftest exit code 1, received ${CONFTEST_EXIT_CODE}."
+            cat enc004-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array" and length > 0' \
+            enc004-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid or empty JSON."
+            cat enc004-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' enc004-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . enc004-results.json
+            exit 1
+          fi
+
+          # Extract canonical AWS-ENC-004 violations.
+          ENC004_RESULTS=$(jq '
+            [
+              .[]
+              | (.failures // [])[]
+              | select(.metadata.policy_id? == "AWS-ENC-004")
+              | .metadata
+            ]
+          ' enc004-results.json)
+
+          echo "AWS-ENC-004 findings:"
+          echo "${ENC004_RESULTS}" | jq .
+
+          # Exactly eight findings are expected.
+          EXPECTED_COUNT=8
+          ACTUAL_COUNT=$(echo "${ENC004_RESULTS}" | jq 'length')
+
+          if [ "${ACTUAL_COUNT}" -ne "${EXPECTED_COUNT}" ]; then
+            echo "::error::Expected ${EXPECTED_COUNT} AWS-ENC-004 findings, found ${ACTUAL_COUNT}."
+            exit 1
+          fi
+
+          # Verify every expected violating resource address.
+          for RESOURCE in \
+            "aws_ebs_volume.enc004_volume_unapproved_key" \
+            "aws_ebs_volume.enc004_volume_unknown" \
+            "aws_instance.enc004_instance_root_tags" \
+            "aws_instance.enc004_instance_ebs_tags" \
+            "aws_launch_template.enc004_template_unapproved_key" \
+            "aws_s3_bucket_server_side_encryption_configuration.enc004_s3_unapproved_key" \
+            "aws_db_instance.enc004_rds_instance_unapproved_key" \
+            "aws_rds_cluster.enc004_rds_cluster_unknown"
+          do
+            RESOURCE_COUNT=$(echo "${ENC004_RESULTS}" | jq \
+              --arg resource "${RESOURCE}" \
+              '[.[] | select(.resource == $resource)] | length')
+
+            if [ "${RESOURCE_COUNT}" -ne 1 ]; then
+              echo "::error::Expected exactly one ENC-004 finding for ${RESOURCE}, found ${RESOURCE_COUNT}."
+              exit 1
+            fi
+          done
+
+          # Approved-key fixtures must not produce ENC-004 findings.
+          for RESOURCE in \
+            "aws_ebs_volume.enc004_volume_cmk" \
+            "aws_instance.enc004_instance_volume_tags" \
+            "aws_launch_template.enc004_template_cmk" \
+            "aws_s3_bucket_server_side_encryption_configuration.enc004_s3_cmk" \
+            "aws_db_instance.enc004_rds_instance_cmk" \
+            "aws_rds_cluster.enc004_rds_cluster_cmk"
+          do
+            if echo "${ENC004_RESULTS}" | jq -e \
+              --arg resource "${RESOURCE}" \
+              'any(.[]; .resource == $resource)' > /dev/null; then
+              echo "::error::Approved-key fixture unexpectedly produced an ENC-004 finding: ${RESOURCE}."
+              exit 1
+            fi
+          done
+
+          # One aggregate assertion for all encryption policies.
+          # ENC-001: 12
+          # ENC-002: 1
+          # ENC-003: 3
+          # ENC-004: 8
+          TOTAL_FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' enc004-results.json)
+
+          EXPECTED_TOTAL_FAILURES=24
+
+          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
+            echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
+            jq . enc004-results.json
+            exit 1
+          fi
+
+          echo "Positive ENC-004 integration test passed."
+
 
       - name: Run negative NET-004 integration test
         working-directory: examples/phase-2-schema-lab-negative

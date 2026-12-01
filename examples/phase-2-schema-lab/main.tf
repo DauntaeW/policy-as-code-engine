@@ -551,7 +551,7 @@ resource "aws_rds_cluster" "enc003_cluster_omitted" {
 
 locals {
   enc004_approved_cmk_arn = "arn:aws:kms:us-east-1:111122223333:key/11111111-1111-1111-1111-111111111111"
-  enc004_unapproved_cmk_arn = "arn:aws:kms:us-east-1:111122223333:key/22222222-2222-2222-2222-222222222222"
+  enc004_unapproved_key_arn = "arn:aws:kms:us-east-1:111122223333:key/22222222-2222-2222-2222-222222222222"
 }
 
 # Produces an unknown KMS key ARN during planning.
@@ -572,8 +572,8 @@ resource "aws_ebs_volume" "enc004_volume_cmk" {
   }
 }
 
-# EBS: AWS-managed key
-resource "aws_ebs_volume" "enc004_volume_aws_managed" {
+# EBS: unapproved key
+resource "aws_ebs_volume" "enc004_volume_unapproved_key" {
   availability_zone = "us-east-1a"
   size              = 8
   encrypted         = true
@@ -674,9 +674,9 @@ resource "aws_launch_template" "enc004_template_cmk" {
   }
 }
 
-# Launch Template: AWS-managed key
-resource "aws_launch_template" "enc004_template_aws_managed" {
-  name_prefix   = "enc004-managed-"
+# Launch Template: unapproved key
+resource "aws_launch_template" "enc004_template_unapproved_key" {
+  name_prefix   = "enc004-unapproved-"
   image_id      = "ami-0c55b159cbfafe1f0"
   instance_type = "t3.micro"
 
@@ -718,17 +718,17 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_cmk" {
   }
 }
 
-# S3: AWS-managed key
-resource "aws_s3_bucket" "enc004_s3_managed" {
-  bucket = "policy-engine-enc004-s3-managed"
+# S3: unapproved key
+resource "aws_s3_bucket" "enc004_s3_unapproved_key" {
+  bucket = "policy-engine-enc004-s3-unapproved-key"
 
   tags = {
     DataClassification = "Sensitive"
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_managed" {
-  bucket = aws_s3_bucket.enc004_s3_managed.bucket
+resource "aws_s3_bucket_server_side_encryption_configuration" "enc004_s3_unapproved_key" {
+  bucket = aws_s3_bucket.enc004_s3_unapproved_key.bucket
 
   rule {
     apply_server_side_encryption_by_default {
@@ -751,9 +751,9 @@ resource "aws_db_instance" "enc004_rds_instance_cmk" {
   }
 }
 
-# RDS instance: AWS-managed key
-resource "aws_db_instance" "enc004_rds_instance_managed" {
-  identifier        = "enc004-rds-instance-managed"
+# RDS instance: unapproved key
+resource "aws_db_instance" "enc004_rds_instance_unapproved_key" {
+  identifier        = "enc004-rds-instance-unapproved"
   engine            = "postgres"
   instance_class    = "db.t3.micro"
   storage_encrypted = true
