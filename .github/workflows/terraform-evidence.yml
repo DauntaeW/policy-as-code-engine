@@ -1220,6 +1220,153 @@ jobs:
 
           echo "Negative ENC-003 integration test passed."
 
+      
+      - name: Run negative ENC-004 integration test
+        working-directory: examples/phase-2-schema-lab-negative
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running ENC-004 negative integration test..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          APPROVED_CMK_ARN="arn:aws:kms:us-east-1:111122223333:key/11111111-1111-1111-1111-111111111111"
+
+          # Verify the negative fixture contains all expected Sensitive
+          # resources and explicitly approved customer-managed key ARNs.
+          if ! jq -e --arg key "${APPROVED_CMK_ARN}" '
+            def planned($address):
+              first(
+                .resource_changes[]
+                | select(.address == $address)
+              ).change.after;
+
+            (
+              planned("aws_ebs_volume.enc004_volume_compliant") as $ebs
+              | $ebs.tags.DataClassification == "Sensitive"
+                and $ebs.encrypted == true
+                and $ebs.kms_key_id == $key
+            )
+            and
+            (
+              planned("aws_instance.enc004_instance_compliant") as $ec2
+              | $ec2.volume_tags.DataClassification == "Sensitive"
+                and $ec2.root_block_device[0].encrypted == true
+                and $ec2.root_block_device[0].kms_key_id == $key
+                and $ec2.ebs_block_device[0].encrypted == true
+                and $ec2.ebs_block_device[0].kms_key_id == $key
+            )
+            and
+            (
+              planned("aws_launch_template.enc004_template_compliant") as $lt
+              | any(
+                  $lt.tag_specifications[];
+                  .resource_type == "volume"
+                  and .tags.DataClassification == "Sensitive"
+                )
+                and any(
+                  $lt.block_device_mappings[];
+                  .ebs[0].encrypted == "true"
+                  and .ebs[0].kms_key_id == $key
+                )
+            )
+            and
+            (
+              planned("aws_s3_bucket.enc004_s3_compliant") as $bucket
+              | planned("aws_s3_bucket_server_side_encryption_configuration.enc004_s3_compliant") as $sse
+              | $bucket.tags.DataClassification == "Sensitive"
+                and $sse.bucket == $bucket.bucket
+                and $sse.rule[0].apply_server_side_encryption_by_default[0].sse_algorithm == "aws:kms"
+                and $sse.rule[0].apply_server_side_encryption_by_default[0].kms_master_key_id == $key
+            )
+            and
+            (
+              planned("aws_db_instance.enc004_rds_instance_compliant") as $db
+              | $db.tags.DataClassification == "Sensitive"
+                and $db.storage_encrypted == true
+                and $db.kms_key_id == $key
+            )
+            and
+            (
+              planned("aws_rds_cluster.enc004_rds_cluster_compliant") as $cluster
+              | $cluster.tags.DataClassification == "Sensitive"
+                and $cluster.storage_encrypted == true
+                and $cluster.kms_key_id == $key
+            )
+          ' tfplan.json > /dev/null; then
+            echo "::error::One or more compliant ENC-004 Terraform probes are missing or incorrectly configured."
+            exit 1
+          fi
+
+          echo "All compliant ENC-004 Terraform probes verified."
+
+          # Run normal encryption policy enforcement.
+          set +e
+          conftest test tfplan.json \
+            --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
+            --output json > enc004-negative-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          if [ "${CONFTEST_EXIT_CODE}" -ne 0 ]; then
+            echo "::error::Expected zero encryption denials, received exit code ${CONFTEST_EXIT_CODE}."
+            jq . enc004-negative-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array"' \
+            enc004-negative-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid JSON."
+            cat enc004-negative-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' enc004-negative-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . enc004-negative-results.json
+            exit 1
+          fi
+
+          # Confirm ENC-004 specifically produces zero findings.
+          ENC004_COUNT=$(jq '
+            [
+              .[]
+              | (.failures // [])[]
+              | select(.metadata.policy_id? == "AWS-ENC-004")
+            ] | length
+          ' enc004-negative-results.json)
+
+          if [ "${ENC004_COUNT}" -ne 0 ]; then
+            echo "::error::Expected zero AWS-ENC-004 findings, found ${ENC004_COUNT}."
+            jq . enc004-negative-results.json
+            exit 1
+          fi
+
+          # The complete compliant fixture must pass every encryption policy.
+          FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' enc004-negative-results.json)
+
+          if [ "${FAILURE_COUNT}" -ne 0 ]; then
+            echo "::error::Expected zero encryption findings, found ${FAILURE_COUNT}."
+            jq . enc004-negative-results.json
+            exit 1
+          fi
+
+          echo "Negative ENC-004 integration test passed."
+
+
       - name: Upload Terraform plan JSON
         if: always()
         uses: actions/upload-artifact@v4
