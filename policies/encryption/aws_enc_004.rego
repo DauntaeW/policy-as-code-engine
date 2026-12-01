@@ -165,6 +165,11 @@ enc004_key_remediation := "Configure an explicitly approved customer-managed KMS
 # Standalone EBS volumes
 # ==================================================
 
+enc004_ebs_key_is_unknown(rc, after) if {
+	not is_string(object.get(after, "kms_key_id", null))
+	enc004_attribute_is_unknown(rc, "kms_key_id")
+}
+
 # Confirmed: Sensitive volume has no approved key.
 violations contains violation if {
 	some rc in input.resource_changes
@@ -178,7 +183,7 @@ violations contains violation if {
 	enc004_tag_is_sensitive(object.get(after, "tags", null))
 
 	key := object.get(after, "kms_key_id", null)
-	not enc004_attribute_is_unknown(rc, "kms_key_id")
+	not enc004_ebs_key_is_unknown(rc, after)
 	not enc004_key_is_approved(key)
 
 	violation := enc004_confirmed_violation(
@@ -200,6 +205,7 @@ violations contains violation if {
 
 	enc004_tag_is_sensitive(object.get(after, "tags", null))
 
+	not is_string(object.get(after, "kms_key_id", null))
 	enc004_attribute_is_unknown(rc, "kms_key_id")
 
 	violation := enc004_indeterminate_violation(
@@ -1092,6 +1098,26 @@ violations contains violation if {
 	)
 }
 
+enc004_s3_kms_key_unknown(config, rule_index, default_index) if {
+	unknown := object.get(config.change, "after_unknown", {})
+	unknown_rules := object.get(unknown, "rule", [])
+	is_array(unknown_rules)
+	count(unknown_rules) > rule_index
+	unknown_rule := unknown_rules[rule_index]
+	unknown_defaults := object.get(
+		unknown_rule,
+		"apply_server_side_encryption_by_default",
+		[],
+	)
+	is_array(unknown_defaults)
+	count(unknown_defaults) > default_index
+	object.get(
+		unknown_defaults[default_index],
+		"kms_master_key_id",
+		false,
+	) == true
+}
+
 # Missing, unapproved, or unknown KMS key.
 violations contains violation if {
 	some config in input.resource_changes
@@ -1119,26 +1145,7 @@ violations contains violation if {
 
 	key := object.get(default_block, "kms_master_key_id", null)
 
-	unknown := object.get(config.change, "after_unknown", {})
-	unknown_rules := object.get(unknown, "rule", [])
-	is_array(unknown_rules)
-	count(unknown_rules) > rule_index
-
-	unknown_rule := unknown_rules[rule_index]
-	unknown_defaults := object.get(
-		unknown_rule,
-		"apply_server_side_encryption_by_default",
-		[],
-	)
-	is_array(unknown_defaults)
-	count(unknown_defaults) > default_index
-
-	not object.get(
-		unknown_defaults[default_index],
-		"kms_master_key_id",
-		false,
-	) == true
-
+	not enc004_s3_kms_key_unknown(config, rule_index, default_index)
 	not enc004_key_is_approved(key)
 
 	violation := enc004_confirmed_violation(
@@ -1212,21 +1219,7 @@ enc004_rds_is_supported(rc) if {
 }
 
 # Confirmed: Sensitive RDS storage has encryption disabled.
-violations contains violation if {
-	some rc in input.resource_changes
-	enc004_rds_is_supported(rc)
-	enc004_is_active(rc)
 
-	after := object.get(rc.change, "after", {})
-	enc004_tag_is_sensitive(object.get(after, "tags", null))
-	after.storage_encrypted == false
-
-	violation := enc004_confirmed_violation(
-		rc.address,
-		"Sensitive RDS storage encryption is explicitly disabled and cannot use a customer-managed KMS key.",
-		"Enable storage_encrypted and configure an approved customer-managed KMS key ARN.",
-	)
-}
 
 # Confirmed: Sensitive RDS resource has a missing or unapproved key.
 violations contains violation if {
