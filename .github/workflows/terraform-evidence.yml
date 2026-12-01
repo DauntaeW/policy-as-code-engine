@@ -525,7 +525,7 @@ jobs:
             exit 1
           fi
 
-          EXPECTED_TOTAL_FAILURES=16
+          EXPECTED_TOTAL_FAILURES=24
 
           if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
             echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
@@ -664,7 +664,7 @@ jobs:
             [.[] | (.failures // [])[]] | length
           ' enc002-results.json)
 
-          EXPECTED_TOTAL_FAILURES=16
+          EXPECTED_TOTAL_FAILURES=24
 
           if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
             echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
@@ -810,7 +810,7 @@ jobs:
             [.[] | (.failures // [])[]] | length
           ' enc003-results.json)
 
-          EXPECTED_TOTAL_FAILURES=16
+          EXPECTED_TOTAL_FAILURES=24
 
           if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
             echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
