@@ -294,6 +294,68 @@ jobs:
                 )
             '
 
+      
+      - name: Inspect governance resource schema
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          terraform providers schema -json |
+            jq '
+              def relevant_attributes:
+                (.attributes // {})
+                | with_entries(
+                    select(
+                      .key as $key
+                      | [
+                          "tags",
+                          "tags_all",
+                          "name",
+                          "name_prefix",
+                          "bucket",
+                          "identifier",
+                          "identifier_prefix",
+                          "cluster_identifier",
+                          "cluster_identifier_prefix"
+                        ]
+                      | index($key)
+                    )
+                  )
+                | with_entries(
+                    .value |= {
+                      type,
+                      required,
+                      optional,
+                      computed,
+                      sensitive
+                    }
+                  );
+
+              .provider_schemas["registry.terraform.io/hashicorp/aws"].resource_schemas
+              | with_entries(
+                  select(
+                    .key as $resource
+                    | [
+                        "aws_ebs_volume",
+                        "aws_instance",
+                        "aws_launch_template",
+                        "aws_s3_bucket",
+                        "aws_db_instance",
+                        "aws_rds_cluster",
+                        "aws_security_group"
+                      ]
+                    | index($resource)
+                  )
+                )
+              | with_entries(
+                  .value = {
+                    attributes: (.value.block | relevant_attributes),
+                    block_types: (.value.block.block_types // {})
+                  }
+                )
+            '
+
 
       - name: Validate Terraform configuration
         working-directory: examples/phase-2-schema-lab
