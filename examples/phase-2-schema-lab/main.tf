@@ -805,7 +805,8 @@ locals {
 resource "aws_ebs_volume" "gov_step2_ebs" {
   availability_zone = "us-east-1a"
   size              = 8
-
+  encrypted         = true
+  
   tags = merge(local.gov_step2_probe_tags, {
     Name = "Gov_Probe_EBS"
   })
