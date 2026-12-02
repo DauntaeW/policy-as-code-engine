@@ -376,6 +376,56 @@ jobs:
 
           terraform show -json tfplan > tfplan.json
 
+
+          echo "Governance Step 2: Explicit resource plan representations"
+
+          jq -c '
+            .resource_changes[]
+            | select(.address | test("\\.gov_step2_"))
+            | {
+                address,
+                type,
+                actions: .change.actions,
+                after: {
+                  tags: .change.after.tags,
+                  tags_all: .change.after.tags_all,
+                  name: .change.after.name,
+                  name_prefix: .change.after.name_prefix,
+                  bucket: .change.after.bucket,
+                  bucket_prefix: .change.after.bucket_prefix,
+                  identifier: .change.after.identifier,
+                  identifier_prefix: .change.after.identifier_prefix,
+                  cluster_identifier: .change.after.cluster_identifier,
+                  cluster_identifier_prefix: .change.after.cluster_identifier_prefix
+                },
+                after_unknown: .change.after_unknown
+              }
+          ' tfplan.json
+
+          echo "Governance Step 2: Resources with omitted tags"
+
+          jq -c '
+            .resource_changes[]
+            | select(
+                .type == "aws_ebs_volume"
+                or .type == "aws_instance"
+                or .type == "aws_launch_template"
+                or .type == "aws_s3_bucket"
+                or .type == "aws_db_instance"
+                or .type == "aws_rds_cluster"
+                or .type == "aws_security_group"
+              )
+            | select(.change.after.tags == null)
+            | {
+                address,
+                type,
+                tags: .change.after.tags,
+                tags_all: .change.after.tags_all,
+                after_unknown: .change.after_unknown
+              }
+          ' tfplan.json
+
+
           echo "Database ingress rules in Terraform plan:"
 
           jq -c '

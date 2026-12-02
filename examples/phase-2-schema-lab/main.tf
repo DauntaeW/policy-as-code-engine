@@ -787,3 +787,120 @@ resource "aws_rds_cluster" "enc004_rds_cluster_unknown" {
     DataClassification = "Sensitive"
   }
 }
+
+# ============================================================
+# GOVERNANCE STEP 2: Terraform plan representation probes
+# ============================================================
+
+locals {
+  gov_step2_probe_tags = {
+    Environment = "DEV"
+    Owner       = ""
+    Project     = "   "
+  }
+}
+
+# GOV-001 / GOV-003 / GOV-004 / GOV-002
+# EBS: explicit tags and Name tag
+resource "aws_ebs_volume" "gov_step2_ebs" {
+  availability_zone = "us-east-1a"
+  size              = 8
+
+  tags = merge(local.gov_step2_probe_tags, {
+    Name = "Gov_Probe_EBS"
+  })
+}
+
+# EC2: explicit tags and Name tag
+resource "aws_instance" "gov_step2_instance" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tags = merge(local.gov_step2_probe_tags, {
+    Name = "Gov_Probe_EC2"
+  })
+}
+
+# Launch Template: explicit name
+resource "aws_launch_template" "gov_step2_template_name" {
+  name          = "Gov_Probe_LT"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# Launch Template: generated name
+resource "aws_launch_template" "gov_step2_template_prefix" {
+  name_prefix   = "gov-step2-lt-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# S3: explicit bucket name
+resource "aws_s3_bucket" "gov_step2_bucket" {
+  bucket = "policy-engine-gov-step2-bucket"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# S3: generated bucket name
+resource "aws_s3_bucket" "gov_step2_bucket_prefix" {
+  bucket_prefix = "policy-engine-gov-step2-"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# RDS DB instance: explicit identifier
+resource "aws_db_instance" "gov_step2_db" {
+  identifier     = "gov-step2-db"
+  engine         = "postgres"
+  instance_class = "db.t3.micro"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# RDS DB instance: generated identifier
+resource "aws_db_instance" "gov_step2_db_prefix" {
+  identifier_prefix = "gov-step2-db-"
+  engine             = "postgres"
+  instance_class     = "db.t3.micro"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# RDS cluster: explicit identifier
+resource "aws_rds_cluster" "gov_step2_cluster" {
+  cluster_identifier = "gov-step2-cluster"
+  engine             = "aurora-postgresql"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# RDS cluster: generated identifier
+resource "aws_rds_cluster" "gov_step2_cluster_prefix" {
+  cluster_identifier_prefix = "gov-step2-cluster-"
+  engine                    = "aurora-postgresql"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# Security Group: explicit name
+resource "aws_security_group" "gov_step2_sg_name" {
+  name        = "Gov_Probe_SG"
+  description = "Governance plan representation probe"
+  vpc_id      = "vpc-0123456789abcdef0"
+
+  tags = local.gov_step2_probe_tags
+}
+
+# Security Group: generated name
+resource "aws_security_group" "gov_step2_sg_prefix" {
+  name_prefix = "gov-step2-sg-"
+  description = "Governance generated-name plan probe"
+  vpc_id      = "vpc-0123456789abcdef0"
+
+  tags = local.gov_step2_probe_tags
+}
