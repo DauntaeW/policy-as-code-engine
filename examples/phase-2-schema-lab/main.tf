@@ -847,11 +847,14 @@ resource "aws_s3_bucket" "gov_step2_bucket" {
   tags = local.gov_step2_probe_tags
 }
 
-# S3: generated bucket name
-resource "aws_s3_bucket" "gov_step2_bucket_prefix" {
-  bucket_prefix = "policy-engine-gov-step2-"
+resource "aws_s3_bucket_server_side_encryption_configuration" "gov_step2_bucket" {
+  bucket = aws_s3_bucket.gov_step2_bucket.id
 
-  tags = local.gov_step2_probe_tags
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
 }
 
 # RDS DB instance: explicit identifier
