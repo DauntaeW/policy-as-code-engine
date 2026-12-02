@@ -879,6 +879,7 @@ resource "aws_db_instance" "gov_step2_db_prefix" {
 resource "aws_rds_cluster" "gov_step2_cluster" {
   cluster_identifier = "gov-step2-cluster"
   engine             = "aurora-postgresql"
+  storage_encrypted = true
 
   tags = local.gov_step2_probe_tags
 }
@@ -887,6 +888,7 @@ resource "aws_rds_cluster" "gov_step2_cluster" {
 resource "aws_rds_cluster" "gov_step2_cluster_prefix" {
   cluster_identifier_prefix = "gov-step2-cluster-"
   engine                    = "aurora-postgresql"
+  storage_encrypted = true
 
   tags = local.gov_step2_probe_tags
 }
