@@ -848,7 +848,7 @@ resource "aws_s3_bucket" "gov_step2_bucket" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "gov_step2_bucket" {
-  bucket = aws_s3_bucket.gov_step2_bucket.id
+  bucket = aws_s3_bucket.gov_step2_bucket.bucket
 
   rule {
     apply_server_side_encryption_by_default {
