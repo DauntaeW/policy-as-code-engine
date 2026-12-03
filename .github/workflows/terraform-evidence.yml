@@ -77,6 +77,11 @@ jobs:
             --policy policies/encryption \
             --data policies/encryption/data
 
+      - name: Run governance policy unit tests
+        run: |
+          conftest verify \
+            --policy policies/governance
+
       - name: Initialize Terraform
         working-directory: examples/phase-2-schema-lab
         run: |
