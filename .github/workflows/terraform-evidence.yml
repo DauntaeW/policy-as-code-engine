@@ -55,6 +55,18 @@ jobs:
           terraform version
           conftest --version
 
+      - name: Validate governance policy loading
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          printf '{"format_version":"1.2","resource_changes":[]}\n' \
+            > "${RUNNER_TEMP}/governance-empty-plan.json"
+
+          conftest test \
+            "${RUNNER_TEMP}/governance-empty-plan.json" \
+            --policy policies/governance
+
       - name: Run network policy unit tests
         run: |
           conftest verify --policy policies/network
