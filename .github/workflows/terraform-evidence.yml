@@ -1054,6 +1054,222 @@ jobs:
           echo "Positive ENC-004 integration test passed."
 
 
+      - name: Run positive governance integration tests
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running positive governance integration tests..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Isolate governance-specific Terraform probes.
+          jq '
+            .resource_changes |= [
+              .[]
+              | select(
+                  (.address | split(".")[1] | startswith("gov_step2_"))
+                  or
+                  (.address | split(".")[1] | startswith("gov001_"))
+                )
+            ]
+          ' tfplan.json > governance-plan.json
+
+          # 12 GOV-002/003/004 probes, including the S3 SSE resource,
+          # plus 8 GOV-001 probes, including its S3 SSE resource.
+          GOVERNANCE_RESOURCE_COUNT=$(jq '
+            .resource_changes | length
+          ' governance-plan.json)
+
+          if [ "${GOVERNANCE_RESOURCE_COUNT}" -ne 20 ]; then
+            echo "::error::Expected 20 governance fixture resources, found ${GOVERNANCE_RESOURCE_COUNT}."
+            exit 1
+          fi
+
+          # Run all governance policies against the isolated plan.
+          set +e
+          conftest test governance-plan.json \
+            --policy ../../policies/governance \
+            --output json > governance-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          if [ "${CONFTEST_EXIT_CODE}" -ne 1 ]; then
+            echo "::error::Expected governance violations and Conftest exit code 1; received ${CONFTEST_EXIT_CODE}."
+            jq . governance-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array"' \
+            governance-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid JSON."
+            cat governance-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' governance-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . governance-results.json
+            exit 1
+          fi
+
+          # Assert exact finding counts for each independent policy.
+          assert_policy_count() {
+            local policy_id="$1"
+            local expected="$2"
+
+            local actual
+            actual=$(jq \
+              --arg id "${policy_id}" \
+              '[
+                .[]
+                | (.failures // [])[]
+                | select(.metadata.policy_id? == $id)
+              ] | length' governance-results.json)
+
+            echo "${policy_id}: ${actual}/${expected} findings"
+
+            if [ "${actual}" -ne "${expected}" ]; then
+              echo "::error::Expected ${expected} ${policy_id} findings, found ${actual}."
+              jq . governance-results.json
+              exit 1
+            fi
+          }
+
+          # Assert an exact finding count for a specific resource.
+          assert_resource_count() {
+            local policy_id="$1"
+            local resource="$2"
+            local expected="$3"
+
+            local actual
+            actual=$(jq \
+              --arg id "${policy_id}" \
+              --arg resource "${resource}" \
+              '[
+                .[]
+                | (.failures // [])[]
+                | select(
+                    .metadata.policy_id? == $id
+                    and .metadata.resource == $resource
+                  )
+              ] | length' governance-results.json)
+
+            if [ "${actual}" -ne "${expected}" ]; then
+              echo "::error::Expected ${expected} ${policy_id} findings for ${resource}, found ${actual}."
+              jq . governance-results.json
+              exit 1
+            fi
+          }
+
+          # --------------------------------------------------
+          # GOV-001: One missing Project tag per resource.
+          # --------------------------------------------------
+
+          assert_policy_count "AWS-GOV-001" 7
+
+          for RESOURCE in \
+            "aws_ebs_volume.gov001_ebs" \
+            "aws_instance.gov001_instance" \
+            "aws_launch_template.gov001_template" \
+            "aws_s3_bucket.gov001_bucket" \
+            "aws_db_instance.gov001_db" \
+            "aws_rds_cluster.gov001_cluster" \
+            "aws_security_group.gov001_security_group"
+          do
+            assert_resource_count "AWS-GOV-001" "${RESOURCE}" 1
+          done
+
+          # --------------------------------------------------
+          # GOV-004: Empty Owner and whitespace Project.
+          # Two findings per GOV-002/003/004 probe.
+          # --------------------------------------------------
+
+          assert_policy_count "AWS-GOV-004" 22
+
+          for RESOURCE in \
+            "aws_ebs_volume.gov_step2_ebs" \
+            "aws_instance.gov_step2_instance" \
+            "aws_launch_template.gov_step2_template_name" \
+            "aws_launch_template.gov_step2_template_prefix" \
+            "aws_s3_bucket.gov_step2_bucket" \
+            "aws_db_instance.gov_step2_db" \
+            "aws_db_instance.gov_step2_db_prefix" \
+            "aws_rds_cluster.gov_step2_cluster" \
+            "aws_rds_cluster.gov_step2_cluster_prefix" \
+            "aws_security_group.gov_step2_sg_name" \
+            "aws_security_group.gov_step2_sg_prefix"
+          do
+            assert_resource_count "AWS-GOV-004" "${RESOURCE}" 2
+          done
+
+          # --------------------------------------------------
+          # GOV-003: One unapproved Environment value per probe.
+          # --------------------------------------------------
+
+          assert_policy_count "AWS-GOV-003" 11
+
+          for RESOURCE in \
+            "aws_ebs_volume.gov_step2_ebs" \
+            "aws_instance.gov_step2_instance" \
+            "aws_launch_template.gov_step2_template_name" \
+            "aws_launch_template.gov_step2_template_prefix" \
+            "aws_s3_bucket.gov_step2_bucket" \
+            "aws_db_instance.gov_step2_db" \
+            "aws_db_instance.gov_step2_db_prefix" \
+            "aws_rds_cluster.gov_step2_cluster" \
+            "aws_rds_cluster.gov_step2_cluster_prefix" \
+            "aws_security_group.gov_step2_sg_name" \
+            "aws_security_group.gov_step2_sg_prefix"
+          do
+            assert_resource_count "AWS-GOV-003" "${RESOURCE}" 1
+          done
+
+          # --------------------------------------------------
+          # GOV-002: Four intentionally invalid resource names.
+          # --------------------------------------------------
+
+          assert_policy_count "AWS-GOV-002" 4
+
+          for RESOURCE in \
+            "aws_ebs_volume.gov_step2_ebs" \
+            "aws_instance.gov_step2_instance" \
+            "aws_launch_template.gov_step2_template_name" \
+            "aws_security_group.gov_step2_sg_name"
+          do
+            assert_resource_count "AWS-GOV-002" "${RESOURCE}" 1
+          done
+
+          # --------------------------------------------------
+          # Aggregate governance finding count.
+          # --------------------------------------------------
+
+          TOTAL_FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' governance-results.json)
+
+          EXPECTED_TOTAL=44
+
+          if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL}" ]; then
+            echo "::error::Expected ${EXPECTED_TOTAL} total governance findings, found ${TOTAL_FAILURE_COUNT}."
+            jq . governance-results.json
+            exit 1
+          fi
+
+          echo "Positive governance integration tests passed."
+
+
+
       - name: Run negative NET-004 integration test
         working-directory: examples/phase-2-schema-lab-negative
         shell: bash

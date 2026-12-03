@@ -798,6 +798,10 @@ locals {
     Owner       = ""
     Project     = "   "
   }
+  gov001_probe_tags = {
+    Environment = "dev"
+    Owner       = "platform"
+  }
 }
 
 # GOV-001 / GOV-003 / GOV-004 / GOV-002
@@ -909,4 +913,99 @@ resource "aws_security_group" "gov_step2_sg_prefix" {
   vpc_id      = "vpc-0123456789abcdef0"
 
   tags = local.gov_step2_probe_tags
+}
+
+
+# ============================================================
+# GOVERNANCE STEP 9: GOV-001 positive integration probes
+# Each resource intentionally omits the Project tag.
+# All other governance and encryption settings are compliant.
+# ============================================================
+
+# EBS Volume
+resource "aws_ebs_volume" "gov001_ebs" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+
+  tags = merge(local.gov001_probe_tags, {
+    Name = "gov001-ebs-volume"
+  })
+}
+
+# EC2 Instance
+resource "aws_instance" "gov001_instance" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = true
+  }
+
+  tags = merge(local.gov001_probe_tags, {
+    Name = "gov001-ec2-instance"
+  })
+}
+
+# Launch Template
+resource "aws_launch_template" "gov001_template" {
+  name_prefix   = "gov001-launch-template-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tags = local.gov001_probe_tags
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted = "true"
+    }
+  }
+}
+
+# S3 Bucket
+resource "aws_s3_bucket" "gov001_bucket" {
+  bucket = "policy-engine-gov001-bucket"
+
+  tags = local.gov001_probe_tags
+}
+
+# Keep the S3 probe compliant with ENC-002.
+resource "aws_s3_bucket_server_side_encryption_configuration" "gov001_s3" {
+  bucket = aws_s3_bucket.gov001_bucket.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# RDS DB Instance
+resource "aws_db_instance" "gov001_db" {
+  identifier        = "gov001-db-instance"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+
+  tags = local.gov001_probe_tags
+}
+
+# RDS Cluster
+resource "aws_rds_cluster" "gov001_cluster" {
+  cluster_identifier = "gov001-rds-cluster"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+
+  tags = local.gov001_probe_tags
+}
+
+# Security Group
+resource "aws_security_group" "gov001_security_group" {
+  name        = "gov001-security-group"
+  description = "GOV-001 positive integration probe"
+  vpc_id      = "vpc-0123456789abcdef0"
+
+  tags = local.gov001_probe_tags
 }
