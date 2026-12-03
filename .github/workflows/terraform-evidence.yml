@@ -1711,6 +1711,207 @@ jobs:
 
           echo "Negative ENC-004 integration test passed."
 
+      
+      - name: Run negative governance integration tests
+        working-directory: examples/phase-2-schema-lab-negative
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running negative governance integration tests..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Confirm all seven governance resource probes are present.
+          GOVERNANCE_RESOURCE_COUNT=$(jq '
+            [
+              .resource_changes[]
+              | select(.address | contains(".gov010_"))
+              | select(
+                  .type == "aws_ebs_volume"
+                  or .type == "aws_instance"
+                  or .type == "aws_launch_template"
+                  or .type == "aws_s3_bucket"
+                  or .type == "aws_db_instance"
+                  or .type == "aws_rds_cluster"
+                  or .type == "aws_security_group"
+                )
+            ] | length
+          ' tfplan.json)
+
+          if [ "${GOVERNANCE_RESOURCE_COUNT}" -ne 7 ]; then
+            echo "::error::Expected 7 governance resources, found ${GOVERNANCE_RESOURCE_COUNT}."
+            exit 1
+          fi
+
+          # Verify the exact required tags and valid naming inputs.
+          if ! jq -e '
+            def planned($address):
+              first(
+                .resource_changes[]
+                | select(.address == $address)
+              ).change.after;
+
+            def compliant_tags($tags):
+              $tags.Environment == "dev"
+              and $tags.Owner == "platform"
+              and $tags.Project == "policy-engine";
+
+            (
+              planned("aws_ebs_volume.gov010_ebs") as $ebs
+              | compliant_tags($ebs.tags)
+                and $ebs.tags.Name == "gov010-ebs-volume"
+                and $ebs.encrypted == true
+            )
+            and
+            (
+              planned("aws_instance.gov010_instance") as $ec2
+              | compliant_tags($ec2.tags)
+                and $ec2.tags.Name == "gov010-ec2-instance"
+                and $ec2.root_block_device[0].encrypted == true
+            )
+            and
+            (
+              planned("aws_launch_template.gov010_template") as $lt
+              | compliant_tags($lt.tags)
+                and $lt.name_prefix == "gov010-launch-template-"
+                and $lt.block_device_mappings[0].ebs[0].encrypted == "true"
+            )
+            and
+            (
+              planned("aws_s3_bucket.gov010_bucket") as $s3
+              | compliant_tags($s3.tags)
+                and $s3.bucket == "policy-engine-gov010-compliant-bucket"
+            )
+            and
+            (
+              planned("aws_db_instance.gov010_db") as $db
+              | compliant_tags($db.tags)
+                and $db.identifier == "gov010-db-instance"
+                and $db.storage_encrypted == true
+            )
+            and
+            (
+              planned("aws_rds_cluster.gov010_cluster") as $cluster
+              | compliant_tags($cluster.tags)
+                and $cluster.cluster_identifier == "gov010-rds-cluster"
+                and $cluster.storage_encrypted == true
+            )
+            and
+            (
+              planned("aws_security_group.gov010_security_group") as $sg
+              | compliant_tags($sg.tags)
+                and $sg.name == "gov010-security-group"
+            )
+          ' tfplan.json > /dev/null; then
+            echo "::error::One or more compliant governance Terraform probes are missing or incorrectly configured."
+            exit 1
+          fi
+
+          # Verify the associated S3 encryption configuration.
+          if ! jq -e '
+            any(
+              .resource_changes[];
+              .address == "aws_s3_bucket_server_side_encryption_configuration.gov010_s3_sse"
+              and .change.after.rule[0].apply_server_side_encryption_by_default[0].sse_algorithm == "AES256"
+            )
+          ' tfplan.json > /dev/null; then
+            echo "::error::Compliant GOV-010 S3 encryption configuration is missing."
+            exit 1
+          fi
+
+          echo "All seven compliant governance resource probes verified."
+
+          # Isolate only the dedicated GOV-010 Terraform probes.
+          # This prevents unrelated network/encryption fixtures from
+          # influencing governance results.
+          jq '
+            .resource_changes |= [
+              .[]
+              | select(
+                  .address
+                  | split(".")[1]
+                  | startswith("gov010_")
+                )
+            ]
+          ' tfplan.json > governance-plan.json
+
+          ISOLATED_RESOURCE_COUNT=$(jq '
+            .resource_changes | length
+          ' governance-plan.json)
+
+          if [ "${ISOLATED_RESOURCE_COUNT}" -ne 8 ]; then
+            echo "::error::Expected 8 isolated governance resources, found ${ISOLATED_RESOURCE_COUNT}."
+            exit 1
+          fi
+
+          # Run normal enforcement across all governance policies.
+          set +e
+          conftest test governance-plan.json \
+            --policy ../../policies/governance \
+            --output json > governance-negative-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array"' \
+            governance-negative-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid JSON."
+            cat governance-negative-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions must never be accepted.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' governance-negative-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . governance-negative-results.json
+            exit 1
+          fi
+
+          # Assert zero findings for each independent governance policy.
+          for POLICY_ID in \
+            "AWS-GOV-001" \
+            "AWS-GOV-002" \
+            "AWS-GOV-003" \
+            "AWS-GOV-004"
+          do
+            POLICY_COUNT=$(jq \
+              --arg id "${POLICY_ID}" \
+              '[
+                .[]
+                | (.failures // [])[]
+                | select(.metadata.policy_id? == $id)
+              ] | length' governance-negative-results.json)
+
+            echo "${POLICY_ID}: ${POLICY_COUNT} findings"
+
+            if [ "${POLICY_COUNT}" -ne 0 ]; then
+              echo "::error::Expected zero ${POLICY_ID} findings, found ${POLICY_COUNT}."
+              jq . governance-negative-results.json
+              exit 1
+            fi
+          done
+
+          # Confirm zero aggregate governance findings.
+          TOTAL_FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' governance-negative-results.json)
+
+          if [ "${TOTAL_FAILURE_COUNT}" -ne 0 ]; then
+            echo "::error::Expected zero governance findings, found ${TOTAL_FAILURE_COUNT}."
+            jq . governance-negative-results.json
+            exit 1
+          fi
+
+          echo "Negative governance integration tests passed."
+
 
       - name: Upload Terraform plan JSON
         if: always()

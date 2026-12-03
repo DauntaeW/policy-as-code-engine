@@ -229,3 +229,105 @@ resource "aws_rds_cluster" "enc004_rds_cluster_compliant" {
     DataClassification = "Sensitive"
   }
 }
+
+
+# ============================================================
+# GOVERNANCE STEP 10: Fully compliant governance probes
+# All seven supported resource types.
+# ============================================================
+
+locals {
+  gov010_compliant_tags = {
+    Environment = "dev"
+    Owner       = "platform"
+    Project     = "policy-engine"
+  }
+}
+
+# EBS Volume
+resource "aws_ebs_volume" "gov010_ebs" {
+  availability_zone = "us-east-1a"
+  size              = 8
+  encrypted         = true
+
+  tags = merge(local.gov010_compliant_tags, {
+    Name = "gov010-ebs-volume"
+  })
+}
+
+# EC2 Instance
+resource "aws_instance" "gov010_instance" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  root_block_device {
+    encrypted = true
+  }
+
+  tags = merge(local.gov010_compliant_tags, {
+    Name = "gov010-ec2-instance"
+  })
+}
+
+# Launch Template
+resource "aws_launch_template" "gov010_template" {
+  name_prefix   = "gov010-launch-template-"
+  image_id      = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+
+  tags = local.gov010_compliant_tags
+
+  block_device_mappings {
+    device_name = "/dev/sdf"
+
+    ebs {
+      encrypted = "true"
+    }
+  }
+}
+
+# S3 Bucket
+resource "aws_s3_bucket" "gov010_bucket" {
+  bucket = "policy-engine-gov010-compliant-bucket"
+
+  tags = local.gov010_compliant_tags
+}
+
+# Keep the S3 probe compliant with ENC-002.
+resource "aws_s3_bucket_server_side_encryption_configuration" "gov010_s3_sse" {
+  bucket = aws_s3_bucket.gov010_bucket.bucket
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# RDS DB Instance
+resource "aws_db_instance" "gov010_db" {
+  identifier        = "gov010-db-instance"
+  engine            = "postgres"
+  instance_class    = "db.t3.micro"
+  storage_encrypted = true
+
+  tags = local.gov010_compliant_tags
+}
+
+# RDS Cluster
+resource "aws_rds_cluster" "gov010_cluster" {
+  cluster_identifier = "gov010-rds-cluster"
+  engine             = "aurora-postgresql"
+  storage_encrypted  = true
+
+  tags = local.gov010_compliant_tags
+}
+
+# Security Group
+resource "aws_security_group" "gov010_security_group" {
+  name        = "gov010-security-group"
+  description = "GOV-010 negative integration probe"
+  vpc_id      = "vpc-0123456789abcdef0"
+
+  tags = local.gov010_compliant_tags
+}
