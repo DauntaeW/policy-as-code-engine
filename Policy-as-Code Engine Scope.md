@@ -25,8 +25,6 @@ The platform must:
 
 | Constraint | Implementation |
 |---|---|
-| Single AWS account | No AWS deployment required |
-| Limited laptop RAM | No LocalStack or container-heavy environment |
 | Development environment | VS Code |
 | Source control | GitHub |
 | Infrastructure testing | Terraform plan and JSON fixtures |
@@ -83,7 +81,8 @@ Minimum target: 10 custom policies across three categories.
 |---|---|---|
 | NET-001 | SSH restriction | Reject unrestricted inbound TCP port 22 |
 | NET-002 | RDP restriction | Reject unrestricted inbound TCP port 3389 |
-| NET-003 | S3 public access | Reject configurations that violate the organization's S3 public-access requirements |
+| NET-003 | Public Database Port Exposure | Deny unrestricted inbound access to common database ports |
+| NET-004 | Public s3 Bucket Exposure | Prevent unintended public access to S3 buckets |
 
 ### Category B — Encryption
 
@@ -100,7 +99,8 @@ Minimum target: 10 custom policies across three categories.
 |---|---|---|
 | GOV-001 | Mandatory tags | Require Environment, Owner, and Project |
 | GOV-002 | Naming conventions | Enforce organizational naming standards |
-| GOV-003 | Environment validation | Only permit approved environment values |
+| GOV-003 | Approved Environment Values | Restrict the `Environment` tag to approved values |
+| GOV-004 | Mandatory Tag Value Validation | Mandatory tag values must not be empty or whitespace-only |
 
 Every policy must have:
 
@@ -118,7 +118,7 @@ Where a value is unknown at plan time, policies must handle that condition delib
 
 ## 5. Policy Testing Requirements
 
-We will implement two testing layers.
+I will implement two testing layers.
 
 **Layer 1: Rego unit testing**
 
@@ -156,7 +156,7 @@ Expected workflow:
 
 The integration must support a local Terraform backend and test infrastructure that doesn't require live AWS resources.
 
-We will initially use deterministic Terraform plan fixtures for policy testing, then introduce actual Terraform-generated plan JSON for integration testing.
+I will initially use deterministic Terraform plan fixtures for policy testing, then introduce actual Terraform-generated plan JSON for integration testing.
 
 Avoid AWS data sources and operations that require live API calls.
 
@@ -233,10 +233,9 @@ This demonstrates that the policy engine can evolve as organizational requiremen
 
 | Document | Purpose |
 |---|---|
-| README.md | Project overview, installation, usage and quick start |
-| ARCHITECTURE.md | Architecture, components and evaluation flow |
-| POLICY_CATALOG.md | Complete policy inventory and explanations |
-| CONTRIBUTING.md | Instructions for adding and testing policies |
+| README.md | Project overview, installation, usage and quick start | - Done
+| POLICY_CATALOG.md | Complete policy inventory and explanations | - Done
+| CONTRIBUTING.md | Instructions for adding and testing policies | 
 | POLICY_VERSIONING.md | Release and dependency management |
 | THREAT_MODEL.md | Security risks, assumptions and mitigations |
 
@@ -250,97 +249,7 @@ Additional evidence:
 - Blocked pull request demonstration.
 - Policy evolution demonstration.
 
-## 11. Implementation Phases
-
-### Phase 0 — Project Preparation
-- [ ] Confirm project scope.
-- [ ] Confirm architecture.
-- [ ] Prepare VS Code.
-- [ ] Verify Git installation.
-- [ ] Verify Terraform installation.
-- [ ] Verify OPA installation.
-- [ ] Verify Conftest installation.
-- [ ] Create GitHub repositories.
-- [ ] Establish repository structure.
-
-### Phase 1 — Foundations
-- [ ] Understand OPA, Rego and Conftest.
-- [ ] Understand Terraform plan JSON.
-- [ ] Understand how Conftest evaluates Terraform plans.
-- [ ] Build the first simple policy.
-- [ ] Run the first passing test.
-- [ ] Run the first failing test.
-
-### Phase 2 — Network Policies
-- [ ] Implement NET-001.
-- [ ] Implement NET-002.
-- [ ] Implement NET-003.
-- [ ] Write unit tests.
-- [ ] Write integration fixtures.
-- [ ] Validate all policies.
-
-### Phase 3 — Encryption Policies
-- [ ] Implement ENC-001.
-- [ ] Implement ENC-002.
-- [ ] Implement ENC-003.
-- [ ] Implement ENC-004.
-- [ ] Write unit tests.
-- [ ] Write integration fixtures.
-- [ ] Validate all policies.
-
-### Phase 4 — Governance Policies
-- [ ] Implement GOV-001.
-- [ ] Implement GOV-002.
-- [ ] Implement GOV-003.
-- [ ] Write unit tests.
-- [ ] Write integration fixtures.
-- [ ] Validate all policies.
-
-### Phase 5 — Policy Engine CI/CD
-- [ ] Build GitHub Actions workflow.
-- [ ] Pin tool versions.
-- [ ] Automate policy validation.
-- [ ] Automate unit testing.
-- [ ] Automate fixture evaluation.
-- [ ] Demonstrate pipeline failure.
-- [ ] Demonstrate successful pipeline execution.
-
-### Phase 6 — Terraform Consumer
-- [ ] Create separate consumer repository.
-- [ ] Build sample Terraform infrastructure.
-- [ ] Generate Terraform plan JSON.
-- [ ] Integrate Conftest.
-- [ ] Consume pinned policy version.
-- [ ] Demonstrate compliant infrastructure.
-- [ ] Demonstrate noncompliant infrastructure.
-
-### Phase 7 — Pull Request Enforcement
-- [ ] Configure GitHub Actions permissions.
-- [ ] Implement policy evaluation reporting.
-- [ ] Publish violations as PR comments.
-- [ ] Configure required status checks.
-- [ ] Demonstrate blocked PR.
-- [ ] Demonstrate successful PR.
-
-### Phase 8 — Versioning and Policy Evolution
-- [ ] Establish semantic versioning.
-- [ ] Create first policy release.
-- [ ] Pin release in consumer repository.
-- [ ] Introduce a new policy requirement.
-- [ ] Demonstrate policy version upgrade.
-- [ ] Demonstrate previously passing infrastructure failing.
-
-### Phase 9 — Finalization
-- [ ] Complete documentation.
-- [ ] Complete architecture diagram.
-- [ ] Complete policy catalog.
-- [ ] Review security considerations.
-- [ ] Review repository structure.
-- [ ] Validate all tests.
-- [ ] Capture final evidence.
-- [ ] Update GitHub repository descriptions.
-
-## 12. Definition of Done
+## 11. Definition of Done
 
 The project is complete when:
 
@@ -356,7 +265,7 @@ The project is complete when:
 10. A policy evolution scenario is demonstrated.
 11. All documentation and demonstration evidence are available in GitHub.
 
-## 13. Explicitly Out of Scope
+## 12. Explicitly Out of Scope
 
 To keep the project focused:
 
@@ -371,7 +280,7 @@ To keep the project focused:
 
 These can become future extensions.
 
-## 14. Engineering Quality Standards
+## 13. Engineering Quality Standards
 
 Throughout implementation:
 
