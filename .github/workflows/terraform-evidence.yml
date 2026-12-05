@@ -1911,22 +1911,3 @@ jobs:
           fi
 
           echo "Negative governance integration tests passed."
-
-
-      - name: Upload Terraform plan JSON
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: terraform-plan-json
-          path: examples/phase-2-schema-lab/tfplan.json
-          if-no-files-found: warn
-          retention-days: 2
-
-      - name: Upload negative Terraform plan JSON
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: terraform-plan-json-negative
-          path: examples/phase-2-schema-lab-negative/tfplan.json
-          if-no-files-found: warn
-          retention-days: 2

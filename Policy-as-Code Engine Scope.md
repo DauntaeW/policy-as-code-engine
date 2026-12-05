@@ -2,7 +2,7 @@
 
 **Project:** Policy-as-Code Engine  
 **Version:** 1.0  
-**Status:** Planning  
+**Status:** Completed
 **Primary objective:** Build a reusable, version-controlled infrastructure policy enforcement engine using OPA, Rego, Conftest, Terraform, and GitHub Actions.
 
 ---
@@ -73,7 +73,7 @@ No infrastructure is applied as part of this project's initial implementation.
 
 ## 4. Policy Requirements
 
-Minimum target: 10 custom policies across three categories.
+Minimum target: 12 custom policies across three categories.
 
 ### Category A — Network Security
 
@@ -176,8 +176,8 @@ Pipeline:
 2. Install pinned OPA and Conftest versions.
 3. Validate policy syntax.
 4. Execute Rego unit tests.
-5. Evaluate passing fixtures.
-6. Evaluate failing fixtures.
+5. Evaluate positive integration.
+6. Evaluate negative integration.
 7. Confirm expected pass/fail results.
 8. Fail the pipeline if a test behaves unexpectedly.
 
@@ -235,9 +235,9 @@ This demonstrates that the policy engine can evolve as organizational requiremen
 |---|---|
 | README.md | Project overview, installation, usage and quick start | - Done
 | POLICY_CATALOG.md | Complete policy inventory and explanations | - Done
-| CONTRIBUTING.md | Instructions for adding and testing policies | 
-| POLICY_VERSIONING.md | Release and dependency management |
-| THREAT_MODEL.md | Security risks, assumptions and mitigations |
+| CONTRIBUTING.md | Instructions for adding and testing policies | - Done
+| POLICY_VERSIONING.md | Release and dependency management | - Done
+| THREAT_MODEL.md | Security risks, assumptions and mitigations | - Done
 
 Additional evidence:
 
@@ -253,7 +253,7 @@ Additional evidence:
 
 The project is complete when:
 
-1. At least 10 custom organizational policies are implemented.
+1. At least 12 custom organizational policies are implemented.
 2. All policies have passing and failing tests.
 3. Terraform plan JSON can be evaluated successfully.
 4. Policy evaluation works locally.

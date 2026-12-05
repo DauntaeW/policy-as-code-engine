@@ -72,7 +72,15 @@ Terraform plan files may contain sensitive configuration values.
 
 ## Project Status
 
-Completed
+Engine implementation is complete with 12 implementation policies, across the 3 domains, tested and documented. Test results shown below
+Consumer repository will be built as a separate repo.
+Policy evolution is a future deliverable, at the time of writing this.
+
+Domain     |  Passing tests
+Network	   |  105
+Encryption |  93
+Governance |  58
+Total	   |  256
 
 ## License
 
