@@ -1009,3 +1009,36 @@ resource "aws_security_group" "gov001_security_group" {
 
   tags = local.gov001_probe_tags
 }
+
+# ============================================================
+# AWS-ENC-005: EFS Terraform plan representation probes
+# ============================================================
+
+# Probe 1: Explicit encryption enabled
+resource "aws_efs_file_system" "enc005_encrypted" {
+  creation_token = "enc005-encrypted"
+  encrypted      = true
+
+  tags = {
+    Name = "enc005-encrypted"
+  }
+}
+
+# Probe 2: Explicit encryption disabled
+resource "aws_efs_file_system" "enc005_unencrypted" {
+  creation_token = "enc005-unencrypted"
+  encrypted      = false
+
+  tags = {
+    Name = "enc005-unencrypted"
+  }
+}
+
+# Probe 3: Encryption attribute omitted
+resource "aws_efs_file_system" "enc005_omitted" {
+  creation_token = "enc005-omitted"
+
+  tags = {
+    Name = "enc005-omitted"
+  }
+}

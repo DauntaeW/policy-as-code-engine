@@ -414,6 +414,30 @@ jobs:
 
           terraform show -json tfplan > tfplan.json
 
+          echo "AWS-ENC-005: EFS Terraform plan representations"
+
+          jq -c '
+            .resource_changes[]
+            | select(
+                .type == "aws_efs_file_system"
+                and (.address | test("enc005_"))
+              )
+            | {
+                address,
+                type,
+                actions: .change.actions,
+                after: {
+                  encrypted: .change.after.encrypted,
+                  kms_key_id: .change.after.kms_key_id,
+                  creation_token: .change.after.creation_token,
+                  tags: .change.after.tags
+                },
+                after_unknown: {
+                  encrypted: .change.after_unknown.encrypted,
+                  kms_key_id: .change.after_unknown.kms_key_id
+                }
+              }
+          ' tfplan.json
 
           echo "Governance Step 2: Explicit resource plan representations"
 
