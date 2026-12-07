@@ -1914,6 +1914,96 @@ jobs:
           echo "Negative ENC-004 integration test passed."
 
       
+      - name: Run negative ENC-005 integration test
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running ENC-005 negative integration test..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Isolate only the explicitly encrypted EFS resource.
+          jq '
+            .resource_changes |= [
+              .[]
+              | select(
+                  .address == "aws_efs_file_system.enc005_encrypted"
+                )
+            ]
+          ' tfplan.json > enc005-compliant-plan.json
+
+          # Require exactly one compliant EFS resource.
+          if ! jq -e '
+            (.resource_changes | length) == 1
+            and .resource_changes[0].type == "aws_efs_file_system"
+            and .resource_changes[0].change.actions == ["create"]
+            and .resource_changes[0].change.after.encrypted == true
+            and (
+              .resource_changes[0].change.after_unknown.encrypted
+              // false
+            ) != true
+          ' enc005-compliant-plan.json > /dev/null; then
+            echo "::error::Expected one explicitly encrypted EFS resource."
+            jq . enc005-compliant-plan.json
+            exit 1
+          fi
+
+          # Run normal enforcement against the isolated compliant plan.
+          set +e
+          conftest test enc005-compliant-plan.json \
+            --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
+            --output json > enc005-compliant-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          echo "Conftest exit code: ${CONFTEST_EXIT_CODE}"
+
+          # A compliant plan must pass normal Conftest enforcement.
+          if [ "${CONFTEST_EXIT_CODE}" -ne 0 ]; then
+            echo "::error::Compliant EFS configuration was denied."
+            jq . enc005-compliant-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array"' \
+            enc005-compliant-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid JSON."
+            cat enc005-compliant-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' enc005-compliant-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . enc005-compliant-results.json
+            exit 1
+          fi
+
+          # No policy findings are permitted.
+          FAILURE_COUNT=$(jq '
+            [.[] | (.failures // [])[]] | length
+          ' enc005-compliant-results.json)
+
+          if [ "${FAILURE_COUNT}" -ne 0 ]; then
+            echo "::error::Expected zero findings, found ${FAILURE_COUNT}."
+            jq . enc005-compliant-results.json
+            exit 1
+          fi
+
+          echo "Negative ENC-005 integration test passed."
+
+      
       - name: Run negative governance integration tests
         working-directory: examples/phase-2-schema-lab-negative
         shell: bash
