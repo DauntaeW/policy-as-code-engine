@@ -1,8 +1,8 @@
 # AWS Policy Catalog
 
 - **Status:** Approved for implementation
-- **Catalog Version:** 1.0
-- **Policy Count:** 12
+- **Catalog Version:** 1.1
+- **Policy Count:** 13
 - **Cloud Provider:** AWS
 
 ## 1. Purpose
@@ -96,6 +96,18 @@ Each policy has a unique identifier, defined severity, enforcement objective, an
 - **Detection:** Sensitive resource using an AWS-managed key or lacking an approved customer-managed key configuration.
 - **Positive test:** Sensitive resource configured with a customer-managed KMS key.
 - **Negative test:** Sensitive resource using an AWS-managed key or missing its required key configuration.
+
+### AWS-ENC-005 — EFS Encryption Enforcement
+
+- **Severity:** HIGH
+- **Category:** ENCRYPTION
+- **Target:** Amazon EFS file systems (`aws_efs_file_system`).
+- **Requirement:** Require encryption at rest for Terraform-managed EFS file systems.
+- **Detection:** Explicitly disabled encryption or an encryption value that cannot be determined at plan time.
+- **Positive test:** EFS file system with `encrypted = true`.
+- **Negative test:** EFS file system with `encrypted = false` or an unknown encryption value.
+- **Unknown-value handling:** Fail closed when Terraform cannot establish the planned encryption value. Unknown KMS key values are outside this policy's scope.
+- **Remediation:** Set `encrypted = true` in the `aws_efs_file_system` resource and regenerate the Terraform plan.
 
 ## 4. Governance Policies
 

@@ -23,7 +23,7 @@ A policy violation produces a failed evaluation, allowing CI/CD workflows to pre
 | Domain | Controls |
 |---|---|
 | Network Security | Restrict dangerous ingress and prevent public exposure |
-| Encryption | Enforce encryption requirements for EBS, S3, RDS, and Customer-managed KMS |
+| Encryption | Enforce encryption requirements for EBS, S3, RDS, Customer-managed KMS, and EFS |
 | Governance | Enforce mandatory tags, naming conventions, approved environments, and mandatory tag value validation |
 
 ## Technology Stack
@@ -72,15 +72,30 @@ Terraform plan files may contain sensitive configuration values.
 
 ## Project Status
 
-Engine implementation is complete with 12 implementation policies, across the 3 domains, tested and documented. Test results shown below
-Consumer repository will be built as a separate repo.
-Policy evolution is a future deliverable, at the time of writing this.
+The AWS Policy-as-Code Engine currently implements **13 security and governance policies** across three policy domains.
 
-Domain     |  Passing tests
-Network	   |  105
-Encryption |  93
-Governance |  58
-Total	   |  256
+### Policy Test Results
+
+| Domain | Passing tests |
+|---|---:|
+| Network | 105 |
+| Encryption | 107 |
+| Governance | 58 |
+| **Total** | **270** |
+
+### Implementation Status
+
+- 13 implemented policies.
+- Seven-field standardized violation contract.
+- Positive and negative Terraform integration testing.
+- Automated GitHub Actions validation.
+- Independently versioned policy releases.
+- Separate Terraform consumer repository.
+- Controlled policy evolution through AWS-ENC-005.
+
+The initial stable release is `v1.0.0`. The next release, `v1.1.0`, introduces AWS-ENC-005 — EFS Encryption Enforcement.
+
+No live AWS infrastructure is deployed during policy validation.
 
 ## License
 
