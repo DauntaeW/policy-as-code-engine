@@ -1084,11 +1084,12 @@ jobs:
           # ENC-002: 1
           # ENC-003: 3
           # ENC-004: 8
+          # ENC-005: 2
           TOTAL_FAILURE_COUNT=$(jq '
             [.[] | (.failures // [])[]] | length
           ' enc004-results.json)
 
-          EXPECTED_TOTAL_FAILURES=24
+          EXPECTED_TOTAL_FAILURES=26
 
           if [ "${TOTAL_FAILURE_COUNT}" -ne "${EXPECTED_TOTAL_FAILURES}" ]; then
             echo "::error::Expected ${EXPECTED_TOTAL_FAILURES} total encryption findings, found ${TOTAL_FAILURE_COUNT}."
@@ -1097,6 +1098,162 @@ jobs:
           fi
 
           echo "Positive ENC-004 integration test passed."
+
+      
+      - name: Run positive ENC-005 integration test
+        working-directory: examples/phase-2-schema-lab
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Running ENC-005 positive integration test..."
+
+          if [ ! -s tfplan.json ]; then
+            echo "::error::Terraform plan JSON is missing or empty."
+            exit 1
+          fi
+
+          # Verify actual Terraform plan representations.
+          # Explicit true must be compliant.
+          if ! jq -e '
+            any(
+              .resource_changes[];
+              .address == "aws_efs_file_system.enc005_encrypted"
+              and .change.actions == ["create"]
+              and .change.after.encrypted == true
+              and (.change.after_unknown.encrypted // false) != true
+            )
+          ' tfplan.json > /dev/null; then
+            echo "::error::Expected compliant EFS encryption probe missing or incorrect."
+            exit 1
+          fi
+
+          # Explicit false must be a confirmed violation.
+          if ! jq -e '
+            any(
+              .resource_changes[];
+              .address == "aws_efs_file_system.enc005_unencrypted"
+              and .change.actions == ["create"]
+              and .change.after.encrypted == false
+            )
+          ' tfplan.json > /dev/null; then
+            echo "::error::Expected explicitly unencrypted EFS probe missing or incorrect."
+            exit 1
+          fi
+
+          # Omitted encryption must remain indeterminate.
+          if ! jq -e '
+            any(
+              .resource_changes[];
+              .address == "aws_efs_file_system.enc005_omitted"
+              and .change.actions == ["create"]
+              and .change.after.encrypted == null
+              and .change.after_unknown.encrypted == true
+            )
+          ' tfplan.json > /dev/null; then
+            echo "::error::Expected unknown EFS encryption probe missing or incorrect."
+            exit 1
+          fi
+
+          # Capture expected policy denials.
+          set +e
+          conftest test tfplan.json \
+            --policy ../../policies/encryption \
+            --data ../../policies/encryption/data \
+            --output json > enc005-results.json
+          CONFTEST_EXIT_CODE=$?
+          set -e
+
+          echo "Conftest exit code: ${CONFTEST_EXIT_CODE}"
+
+          if [ "${CONFTEST_EXIT_CODE}" -ne 1 ]; then
+            echo "::error::Expected Conftest exit code 1, received ${CONFTEST_EXIT_CODE}."
+            cat enc005-results.json
+            exit 1
+          fi
+
+          # Validate Conftest JSON output.
+          if ! jq -e 'type == "array" and length > 0' \
+            enc005-results.json > /dev/null; then
+            echo "::error::Conftest produced invalid or empty JSON."
+            cat enc005-results.json
+            exit 1
+          fi
+
+          # Evaluation exceptions are never acceptable.
+          EXCEPTION_COUNT=$(jq '
+            [.[] | (.exceptions // [])[]] | length
+          ' enc005-results.json)
+
+          if [ "${EXCEPTION_COUNT}" -ne 0 ]; then
+            echo "::error::Conftest reported ${EXCEPTION_COUNT} evaluation exceptions."
+            jq . enc005-results.json
+            exit 1
+          fi
+
+          # Extract canonical AWS-ENC-005 violations.
+          ENC005_RESULTS=$(jq '
+            [
+              .[]
+              | (.failures // [])[]
+              | select(.metadata.policy_id? == "AWS-ENC-005")
+              | .metadata
+            ]
+          ' enc005-results.json)
+
+          echo "AWS-ENC-005 findings:"
+          echo "${ENC005_RESULTS}" | jq .
+
+          # Exactly two findings are expected:
+          # 1. Explicitly disabled encryption.
+          # 2. Indeterminate encryption value.
+          EXPECTED_COUNT=2
+          ACTUAL_COUNT=$(echo "${ENC005_RESULTS}" | jq 'length')
+
+          if [ "${ACTUAL_COUNT}" -ne "${EXPECTED_COUNT}" ]; then
+            echo "::error::Expected ${EXPECTED_COUNT} AWS-ENC-005 findings, found ${ACTUAL_COUNT}."
+            exit 1
+          fi
+
+          # Verify each finding and its classification.
+          if ! echo "${ENC005_RESULTS}" | jq -e '
+            any(
+              .[];
+              .resource == "aws_efs_file_system.enc005_unencrypted"
+              and .message == "EFS encryption at rest is explicitly disabled."
+              and .severity == "HIGH"
+              and .category == "ENCRYPTION"
+            )
+          ' > /dev/null; then
+            echo "::error::Expected confirmed EFS encryption violation was not produced."
+            exit 1
+          fi
+
+          if ! echo "${ENC005_RESULTS}" | jq -e '
+            any(
+              .[];
+              .resource == "aws_efs_file_system.enc005_omitted"
+              and .message == "EFS encryption at rest cannot be verified because the planned encryption value is unknown."
+              and .severity == "HIGH"
+              and .category == "ENCRYPTION"
+            )
+          ' > /dev/null; then
+            echo "::error::Expected indeterminate EFS encryption violation was not produced."
+            exit 1
+          fi
+
+          # Explicitly encrypted resource must not produce a finding.
+          if echo "${ENC005_RESULTS}" | jq -e '
+            any(
+              .[];
+              .resource == "aws_efs_file_system.enc005_encrypted"
+            )
+          ' > /dev/null; then
+            echo "::error::Compliant EFS resource unexpectedly produced a finding."
+            exit 1
+          fi
+
+          echo "Positive ENC-005 integration test passed."
 
 
       - name: Run positive governance integration tests
